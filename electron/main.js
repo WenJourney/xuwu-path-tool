@@ -1,0 +1,294 @@
+const { app, BrowserWindow, clipboard, dialog, ipcMain } = require("electron");
+const path = require("path");
+const fs = require("fs/promises");
+const sharp = require("sharp");
+const { shouldFlagForReview } = require("./export-utils");
+
+const OUTPUT_SIZE = 1500;
+const SUPPORTED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"]);
+
+function getAppIconPath() {
+  return path.join(app.getAppPath(), "app-assets", "ui", "app-icon.png");
+}
+
+function getSettingsPath() {
+  return path.join(app.getPath("userData"), "settings.json");
+}
+
+async function readSettings() {
+  try {
+    const raw = await fs.readFile(getSettingsPath(), "utf8");
+    const parsed = JSON.parse(raw);
+    return {
+      folderPath: typeof parsed.folderPath === "string" ? parsed.folderPath : "",
+      pathPrefix: typeof parsed.pathPrefix === "string" ? parsed.pathPrefix : ""
+    };
+  } catch {
+    return {
+      folderPath: "",
+      pathPrefix: ""
+    };
+  }
+}
+
+async function writeSettings(nextSettings) {
+  await fs.mkdir(path.dirname(getSettingsPath()), { recursive: true });
+  await fs.writeFile(getSettingsPath(), JSON.stringify(nextSettings, null, 2), "utf8");
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1320,
+    height: 860,
+    minWidth: 1240,
+    minHeight: 760,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
+}
+
+function toDisplayPath(filePath) {
+  return filePath.split(path.sep).join("/");
+}
+
+async function walkImages(rootPath, currentPath = rootPath) {
+  const entries = await fs.readdir(currentPath, { withFileTypes: true });
+  const files = [];
+
+  for (const entry of entries) {
+    const entryPath = path.join(currentPath, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await walkImages(rootPath, entryPath)));
+      continue;
+    }
+
+    if (entry.isFile() && SUPPORTED_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      files.push(entryPath);
+    }
+  }
+
+  return files;
+}
+
+async function scanFolder(folderPath) {
+  if (!folderPath) {
+    return {
+      folderPath: "",
+      folderName: "",
+      items: []
+    };
+  }
+
+  const folderName = path.basename(folderPath);
+  const files = await walkImages(folderPath);
+  const items = [];
+
+  for (const filePath of files) {
+    try {
+      const metadata = await sharp(filePath).metadata();
+      if (!metadata.width || !metadata.height) {
+        continue;
+      }
+
+      const relativePath = toDisplayPath(path.join(folderName, path.relative(folderPath, filePath)));
+      const filename = path.basename(filePath);
+      items.push({
+        id: relativePath,
+        filename,
+        width: metadata.width,
+        height: metadata.height,
+        assetPath: filePath,
+        thumbnailPath: filePath,
+        relativePath,
+        requiresReview: shouldFlagForReview(filename)
+      });
+    } catch {
+      // Ignore files that look like images by extension but cannot be decoded.
+    }
+  }
+
+  items.sort((a, b) => a.relativePath.localeCompare(b.relativePath, "zh-CN"));
+  return {
+    folderPath,
+    folderName,
+    items
+  };
+}
+
+function getSharpWriter(pipeline, extension) {
+  if (extension === ".png") {
+    return pipeline.png({
+      compressionLevel: 9,
+      adaptiveFiltering: true,
+      palette: false
+    });
+  }
+
+  if (extension === ".webp") {
+    return pipeline.webp({
+      quality: 95,
+      lossless: false,
+      smartSubsample: true
+    });
+  }
+
+  if (extension === ".tif" || extension === ".tiff") {
+    return pipeline.tiff({
+      quality: 95,
+      compression: "lzw"
+    });
+  }
+
+  return pipeline.jpeg({
+    quality: 95,
+    mozjpeg: true,
+    chromaSubsampling: "4:4:4"
+  });
+}
+
+async function replaceImageWithSquareCrop(sourcePath, cropRect) {
+  const metadata = await sharp(sourcePath).metadata();
+  if (!metadata.width || !metadata.height) {
+    throw new Error("无法读取原图尺寸。");
+  }
+
+  const left = Math.max(0, Math.round(cropRect.left));
+  const top = Math.max(0, Math.round(cropRect.top));
+  const width = Math.max(1, Math.round(cropRect.width));
+  const height = Math.max(1, Math.round(cropRect.height));
+  const extension = path.extname(sourcePath).toLowerCase();
+  const tempPath = path.join(
+    path.dirname(sourcePath),
+    `.${path.basename(sourcePath)}.${Date.now()}.tmp${extension || ".jpg"}`
+  );
+
+  const pipeline = sharp(sourcePath)
+    .extract({
+      left: Math.min(left, metadata.width - 1),
+      top: Math.min(top, metadata.height - 1),
+      width: Math.min(width, metadata.width - left),
+      height: Math.min(height, metadata.height - top)
+    })
+    .resize(OUTPUT_SIZE, OUTPUT_SIZE, {
+      fit: "fill"
+    });
+
+  await getSharpWriter(pipeline, extension).toFile(tempPath);
+  await fs.rename(tempPath, sourcePath);
+
+  return {
+    width: OUTPUT_SIZE,
+    height: OUTPUT_SIZE
+  };
+}
+
+ipcMain.handle("app:bootstrap", async () => {
+  const settings = await readSettings();
+  let folderData = {
+    folderPath: settings.folderPath,
+    folderName: settings.folderPath ? path.basename(settings.folderPath) : "",
+    items: []
+  };
+
+  try {
+    folderData = await scanFolder(settings.folderPath);
+  } catch {
+    folderData.folderPath = "";
+    folderData.folderName = "";
+  }
+
+  return {
+    config: {
+      folderPath: folderData.folderPath,
+      folderName: folderData.folderName,
+      pathPrefix: settings.pathPrefix,
+      outputSize: OUTPUT_SIZE
+    },
+    folderItems: folderData.items
+  };
+});
+
+ipcMain.handle("settings:setPathPrefix", async (_event, pathPrefix) => {
+  const settings = await readSettings();
+  const nextPathPrefix = String(pathPrefix || "").trim();
+  await writeSettings({
+    ...settings,
+    pathPrefix: nextPathPrefix
+  });
+  return { pathPrefix: nextPathPrefix };
+});
+
+ipcMain.handle("clipboard:copyText", async (_event, text) => {
+  clipboard.writeText(String(text || ""));
+  return { ok: true };
+});
+
+ipcMain.handle("dialog:selectImageFolder", async () => {
+  const settings = await readSettings();
+  const result = await dialog.showOpenDialog({
+    properties: ["openDirectory"],
+    defaultPath: settings.folderPath || undefined
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { canceled: true };
+  }
+
+  const folderPath = result.filePaths[0];
+  const folderData = await scanFolder(folderPath);
+  await writeSettings({
+    ...settings,
+    folderPath
+  });
+
+  return {
+    canceled: false,
+    folderPath: folderData.folderPath,
+    folderName: folderData.folderName,
+    items: folderData.items
+  };
+});
+
+ipcMain.handle("image:probe", async (_event, assetPath) => {
+  const metadata = await sharp(assetPath).metadata();
+  if (!metadata.width || !metadata.height) {
+    throw new Error("无法读取图片尺寸。");
+  }
+  return {
+    width: metadata.width,
+    height: metadata.height
+  };
+});
+
+ipcMain.handle("image:replaceWithCrop", async (_event, payload) => {
+  const { sourcePath, cropRect } = payload;
+  return replaceImageWithSquareCrop(sourcePath, cropRect);
+});
+
+app.whenReady().then(() => {
+  if (process.platform === "darwin" && app.dock) {
+    app.dock.setIcon(getAppIconPath());
+  }
+
+  createWindow();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
+  }
+});

@@ -1,0 +1,388 @@
+const state = {
+  folderItems: [],
+  filteredItems: [],
+  selectedItem: null,
+  selectedDimensions: null,
+  selectedFolderPath: "",
+  selectedFolderName: "",
+  pathPrefix: "",
+  cropAxis: "none",
+  cropOffset: 0
+};
+
+const elements = {
+  searchInput: document.getElementById("searchInput"),
+  libraryList: document.getElementById("libraryList"),
+  selectFolderButton: document.getElementById("selectFolderButton"),
+  previewPanel: document.getElementById("previewPanel"),
+  imageMeta: document.getElementById("imageMeta"),
+  emptyState: document.getElementById("emptyState"),
+  editorSection: document.getElementById("editorSection"),
+  warningBanner: document.getElementById("warningBanner"),
+  previewImage: document.getElementById("previewImage"),
+  cropViewport: document.getElementById("cropViewport"),
+  cropControlPanel: document.getElementById("cropControlPanel"),
+  cropSlider: document.getElementById("cropSlider"),
+  sliderLabel: document.getElementById("sliderLabel"),
+  pathPrefixInput: document.getElementById("pathPrefixInput"),
+  selectedFolderInput: document.getElementById("selectedFolderInput"),
+  pathPreviewText: document.getElementById("pathPreviewText"),
+  chooseFolderButton: document.getElementById("chooseFolderButton"),
+  copyPathButton: document.getElementById("copyPathButton"),
+  statusMessage: document.getElementById("statusMessage"),
+  toast: document.getElementById("toast")
+};
+
+let toastTimer = null;
+
+function fileUrlFromPath(assetPath) {
+  const normalized = assetPath.replace(/\\/g, "/");
+  return `file://${encodeURI(normalized)}`;
+}
+
+function setStatus(message, isError = false) {
+  elements.statusMessage.textContent = message;
+  elements.statusMessage.style.color = isError ? "#a6391f" : "";
+}
+
+function showToast(message) {
+  if (toastTimer) {
+    window.clearTimeout(toastTimer);
+  }
+
+  elements.toast.textContent = message;
+  elements.toast.classList.remove("hidden");
+
+  toastTimer = window.setTimeout(() => {
+    elements.toast.classList.add("hidden");
+  }, 2200);
+}
+
+function sanitizePrefixInput(value) {
+  return String(value || "").trim().replace(/^\/+|\/+$/g, "");
+}
+
+function buildCombinedPath() {
+  if (!state.selectedItem) {
+    return "";
+  }
+
+  const prefix = sanitizePrefixInput(elements.pathPrefixInput.value);
+  const relativePath = state.selectedItem.relativePath;
+  return prefix ? `${prefix}/${relativePath}` : relativePath;
+}
+
+function renderPathPreview() {
+  const combinedPath = buildCombinedPath();
+  elements.pathPreviewText.textContent = combinedPath || "等待选择图片";
+}
+
+function setDragActive(active) {
+  elements.previewPanel.classList.toggle("drag-active", active);
+  elements.emptyState.classList.toggle("drag-active", active);
+}
+
+function renderLibraryList() {
+  elements.libraryList.innerHTML = "";
+
+  if (!state.selectedFolderPath) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "请选择图片文件夹。";
+    elements.libraryList.appendChild(empty);
+    return;
+  }
+
+  if (state.filteredItems.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "没有匹配结果。";
+    elements.libraryList.appendChild(empty);
+    return;
+  }
+
+  for (const item of state.filteredItems) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}`;
+
+    const flag = item.requiresReview ? `<span class="review-badge">需检查</span>` : "";
+    card.innerHTML = `
+      <img src="${fileUrlFromPath(item.thumbnailPath)}" alt="${item.filename}" />
+      <div>
+        <strong>${item.filename}</strong>
+        <span class="muted">${item.width} × ${item.height}</span>
+        ${flag}
+      </div>
+    `;
+    card.addEventListener("click", () => {
+      selectItem(item);
+    });
+    elements.libraryList.appendChild(card);
+  }
+}
+
+function filterLibrary(query) {
+  const normalized = query.trim().toLowerCase();
+  state.filteredItems = state.folderItems.filter((item) => {
+    if (!normalized) {
+      return true;
+    }
+    return item.filename.toLowerCase().includes(normalized) || item.relativePath.toLowerCase().includes(normalized);
+  });
+  renderLibraryList();
+}
+
+function getSquareCropRect() {
+  if (!state.selectedDimensions) {
+    return null;
+  }
+
+  const { width, height } = state.selectedDimensions;
+  if (width === height) {
+    return {
+      left: 0,
+      top: 0,
+      width,
+      height
+    };
+  }
+
+  if (width > height) {
+    const maxOffset = width - height;
+    return {
+      left: Math.round((state.cropOffset / 100) * maxOffset),
+      top: 0,
+      width: height,
+      height
+    };
+  }
+
+  const maxOffset = height - width;
+  return {
+    left: 0,
+    top: Math.round((state.cropOffset / 100) * maxOffset),
+    width,
+    height: width
+  };
+}
+
+function renderPreview() {
+  if (!state.selectedItem || !state.selectedDimensions) {
+    return;
+  }
+
+  const { width, height } = state.selectedDimensions;
+  const viewportSize = elements.cropViewport.clientWidth || 560;
+  elements.previewImage.src = fileUrlFromPath(state.selectedItem.assetPath);
+
+  if (width === height) {
+    state.cropAxis = "none";
+    elements.warningBanner.classList.add("hidden");
+    elements.cropControlPanel.classList.add("hidden");
+    elements.previewImage.style.width = `${viewportSize}px`;
+    elements.previewImage.style.height = `${viewportSize}px`;
+    elements.previewImage.style.left = "0px";
+    elements.previewImage.style.top = "0px";
+    return;
+  }
+
+  elements.warningBanner.classList.remove("hidden");
+  elements.cropControlPanel.classList.remove("hidden");
+
+  if (width > height) {
+    state.cropAxis = "x";
+    const scale = viewportSize / height;
+    const renderedWidth = width * scale;
+    const overflow = renderedWidth - viewportSize;
+    const offsetPx = (state.cropOffset / 100) * overflow;
+
+    elements.sliderLabel.textContent = "左右调整裁剪位置";
+    elements.previewImage.style.height = `${viewportSize}px`;
+    elements.previewImage.style.width = `${renderedWidth}px`;
+    elements.previewImage.style.left = `${-offsetPx}px`;
+    elements.previewImage.style.top = "0px";
+  } else {
+    state.cropAxis = "y";
+    const scale = viewportSize / width;
+    const renderedHeight = height * scale;
+    const overflow = renderedHeight - viewportSize;
+    const offsetPx = (state.cropOffset / 100) * overflow;
+
+    elements.sliderLabel.textContent = "上下调整裁剪位置";
+    elements.previewImage.style.width = `${viewportSize}px`;
+    elements.previewImage.style.height = `${renderedHeight}px`;
+    elements.previewImage.style.left = "0px";
+    elements.previewImage.style.top = `${-offsetPx}px`;
+  }
+}
+
+function updateActionState() {
+  const ready = Boolean(state.selectedItem && state.selectedDimensions);
+  elements.copyPathButton.disabled = !ready;
+  renderPathPreview();
+}
+
+function mapFolderItem(item) {
+  return {
+    ...item,
+    thumbnailPath: item.thumbnailPath || item.assetPath
+  };
+}
+
+function setFolderData(folderPath, folderName, items) {
+  state.selectedFolderPath = folderPath || "";
+  state.selectedFolderName = folderName || "";
+  state.folderItems = items.map(mapFolderItem);
+  state.filteredItems = [...state.folderItems];
+  state.selectedItem = null;
+  state.selectedDimensions = null;
+  state.cropOffset = 50;
+
+  elements.selectedFolderInput.value = state.selectedFolderName || state.selectedFolderPath;
+  elements.imageMeta.textContent = state.selectedFolderPath
+    ? `${state.folderItems.length} 张图片`
+    : "未选择图片";
+  elements.emptyState.classList.remove("hidden");
+  elements.editorSection.classList.add("hidden");
+  elements.searchInput.value = "";
+  renderLibraryList();
+  updateActionState();
+}
+
+async function selectItem(item) {
+  try {
+    setStatus("");
+    state.selectedItem = item;
+    state.cropOffset = 50;
+    state.selectedDimensions = await window.desktopAPI.probeImage(item.assetPath);
+
+    const reviewText = item.requiresReview ? " / 需检查" : "";
+    elements.imageMeta.textContent = `${item.relativePath} / ${state.selectedDimensions.width} × ${state.selectedDimensions.height}${reviewText}`;
+    elements.emptyState.classList.add("hidden");
+    elements.editorSection.classList.remove("hidden");
+    elements.cropSlider.value = "50";
+    renderPreview();
+    updateActionState();
+    renderLibraryList();
+  } catch (error) {
+    setStatus(error.message || "读取图片失败。", true);
+  }
+}
+
+async function bootstrap() {
+  try {
+    const data = await window.desktopAPI.bootstrap();
+    state.pathPrefix = data.config.pathPrefix || "";
+    elements.pathPrefixInput.value = state.pathPrefix;
+    setFolderData(data.config.folderPath || "", data.config.folderName || "", data.folderItems || []);
+  } catch (error) {
+    setStatus(error.message || "初始化失败。", true);
+  }
+}
+
+async function selectImageFolder() {
+  try {
+    setStatus("正在读取文件夹...");
+    const result = await window.desktopAPI.selectImageFolder();
+    if (result.canceled) {
+      setStatus("");
+      return;
+    }
+    setFolderData(result.folderPath, result.folderName, result.items || []);
+    setStatus(`已读取 ${result.items.length} 张图片。`);
+  } catch (error) {
+    setStatus(error.message || "读取文件夹失败。", true);
+  }
+}
+
+elements.searchInput.addEventListener("input", (event) => {
+  filterLibrary(event.target.value);
+});
+
+elements.selectFolderButton.addEventListener("click", selectImageFolder);
+elements.chooseFolderButton.addEventListener("click", selectImageFolder);
+
+["dragenter", "dragover", "drop"].forEach((eventName) => {
+  window.addEventListener(eventName, (event) => {
+    event.preventDefault();
+  });
+});
+
+["dragenter", "dragover"].forEach((eventName) => {
+  elements.previewPanel.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const hasFiles = Array.from(event.dataTransfer?.types || []).includes("Files");
+    if (hasFiles) {
+      setDragActive(true);
+    }
+  });
+});
+
+["dragleave", "dragend", "drop"].forEach((eventName) => {
+  elements.previewPanel.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (eventName !== "drop") {
+      const related = event.relatedTarget;
+      if (!related || !elements.previewPanel.contains(related)) {
+        setDragActive(false);
+      }
+    }
+  });
+});
+
+elements.previewPanel.addEventListener("drop", () => {
+  setDragActive(false);
+  setStatus("请使用“选择图片文件夹”按钮选择文件夹。", true);
+});
+
+elements.cropSlider.addEventListener("input", (event) => {
+  state.cropOffset = Number(event.target.value);
+  renderPreview();
+  updateActionState();
+});
+
+elements.pathPrefixInput.addEventListener("input", async (event) => {
+  state.pathPrefix = sanitizePrefixInput(event.target.value);
+  renderPathPreview();
+  await window.desktopAPI.setPathPrefix(state.pathPrefix);
+});
+
+elements.copyPathButton.addEventListener("click", async () => {
+  try {
+    if (!state.selectedItem || !state.selectedDimensions) {
+      return;
+    }
+
+    if (state.selectedDimensions.width !== state.selectedDimensions.height) {
+      const updatedDimensions = await window.desktopAPI.replaceWithCrop({
+        sourcePath: state.selectedItem.assetPath,
+        cropRect: getSquareCropRect()
+      });
+      state.selectedDimensions = updatedDimensions;
+      state.selectedItem.width = updatedDimensions.width;
+      state.selectedItem.height = updatedDimensions.height;
+      const itemIndex = state.folderItems.findIndex((item) => item.id === state.selectedItem.id);
+      if (itemIndex !== -1) {
+        state.folderItems[itemIndex] = {
+          ...state.folderItems[itemIndex],
+          width: updatedDimensions.width,
+          height: updatedDimensions.height
+        };
+      }
+      filterLibrary(elements.searchInput.value);
+      renderPreview();
+    }
+
+    const combinedPath = buildCombinedPath();
+    await window.desktopAPI.copyText(combinedPath);
+    setStatus("");
+    showToast("路径已复制");
+  } catch (error) {
+    setStatus(error.message || "获取路径失败。", true);
+  }
+});
+
+bootstrap();

@@ -1,0 +1,11 @@
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+contextBridge.exposeInMainWorld("desktopAPI", {
+  bootstrap: () => ipcRenderer.invoke("app:bootstrap"),
+  selectImageFolder: () => ipcRenderer.invoke("dialog:selectImageFolder"),
+  getDroppedFilePath: (file) => webUtils.getPathForFile(file),
+  copyText: (text) => ipcRenderer.invoke("clipboard:copyText", text),
+  setPathPrefix: (pathPrefix) => ipcRenderer.invoke("settings:setPathPrefix", pathPrefix),
+  probeImage: (assetPath) => ipcRenderer.invoke("image:probe", assetPath),
+  replaceWithCrop: (payload) => ipcRenderer.invoke("image:replaceWithCrop", payload)
+});

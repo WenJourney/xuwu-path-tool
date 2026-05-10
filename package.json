@@ -1,0 +1,36 @@
+{
+  "name": "xuwu-path-tool",
+  "version": "0.1.0",
+  "description": "A macOS-first desktop app for browsing folder images, square-cropping when needed, and copying composed image paths.",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "electron .",
+    "start": "electron .",
+    "test:smoke": "node scripts/smoke-test.js",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "com.xuwu.path-tool",
+    "productName": "Xuwu Path Tool",
+    "icon": "app-assets/ui/app-icon.png",
+    "files": [
+      "electron/**/*",
+      "renderer/**/*",
+      "app-assets/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.graphics-design"
+    }
+  },
+  "dependencies": {
+    "sharp": "^0.34.2"
+  },
+  "devDependencies": {
+    "electron": "^35.1.4",
+    "electron-builder": "^26.0.12"
+  }
+}
