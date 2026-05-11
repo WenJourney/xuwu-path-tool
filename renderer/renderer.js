@@ -29,7 +29,6 @@ const elements = {
   pathPrefixInput: document.getElementById("pathPrefixInput"),
   selectedFolderInput: document.getElementById("selectedFolderInput"),
   pathPreviewText: document.getElementById("pathPreviewText"),
-  chooseFolderButton: document.getElementById("chooseFolderButton"),
   clearFolderButton: document.getElementById("clearFolderButton"),
   copyPathButton: document.getElementById("copyPathButton"),
   statusMessage: document.getElementById("statusMessage"),
@@ -321,7 +320,6 @@ elements.searchInput.addEventListener("input", (event) => {
 });
 
 elements.selectFolderButton.addEventListener("click", selectImageFolder);
-elements.chooseFolderButton.addEventListener("click", selectImageFolder);
 elements.clearFolderButton.addEventListener("click", async () => {
   await window.desktopAPI.clearFolderPath();
   setFolderData("", "", []);
