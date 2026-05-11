@@ -7,7 +7,8 @@ const state = {
   selectedFolderName: "",
   pathPrefix: "",
   cropAxis: "none",
-  cropOffset: 0
+  cropOffset: 0,
+  cropAdjusted: false
 };
 
 const elements = {
@@ -175,6 +176,7 @@ function renderPreview() {
   const { width, height } = state.selectedDimensions;
   const viewportSize = elements.cropViewport.clientWidth || 560;
   elements.previewImage.src = fileUrlFromPath(state.selectedItem.assetPath);
+  elements.cropViewport.classList.toggle("crop-required", width !== height && !state.cropAdjusted);
 
   if (width === height) {
     state.cropAxis = "none";
@@ -187,7 +189,7 @@ function renderPreview() {
     return;
   }
 
-  elements.warningBanner.classList.remove("hidden");
+  elements.warningBanner.classList.add("hidden");
   elements.cropControlPanel.classList.remove("hidden");
 
   if (width > height) {
@@ -238,6 +240,7 @@ function setFolderData(folderPath, folderName, items) {
   state.selectedItem = null;
   state.selectedDimensions = null;
   state.cropOffset = 50;
+  state.cropAdjusted = false;
 
   elements.selectedFolderInput.value = state.selectedFolderName || state.selectedFolderPath;
   elements.imageMeta.textContent = state.selectedFolderPath
@@ -255,6 +258,7 @@ async function selectItem(item) {
     setStatus("");
     state.selectedItem = item;
     state.cropOffset = 50;
+    state.cropAdjusted = false;
     state.selectedDimensions = await window.desktopAPI.probeImage(item.assetPath);
 
     const reviewText = item.requiresReview ? " / 需检查" : "";
@@ -357,6 +361,7 @@ elements.previewPanel.addEventListener("drop", async (event) => {
 
 elements.cropSlider.addEventListener("input", (event) => {
   state.cropOffset = Number(event.target.value);
+  state.cropAdjusted = true;
   renderPreview();
   updateActionState();
 });
@@ -373,15 +378,21 @@ elements.copyPathButton.addEventListener("click", async () => {
       return;
     }
 
-    elements.copyPathButton.disabled = true;
-    elements.copyPathButton.textContent = "处理中...";
-
     if (state.selectedDimensions.width !== state.selectedDimensions.height) {
+      if (!state.cropAdjusted) {
+        window.alert("图片需裁剪，请先移动裁剪滑块确认裁剪位置。");
+        renderPreview();
+        return;
+      }
+
+      elements.copyPathButton.disabled = true;
+      elements.copyPathButton.textContent = "处理中...";
       const updatedDimensions = await window.desktopAPI.replaceWithCrop({
         sourcePath: state.selectedItem.assetPath,
         cropRect: getSquareCropRect()
       });
       state.selectedDimensions = updatedDimensions;
+      state.cropAdjusted = false;
       state.selectedItem.width = updatedDimensions.width;
       state.selectedItem.height = updatedDimensions.height;
       const itemIndex = state.folderItems.findIndex((item) => item.id === state.selectedItem.id);
