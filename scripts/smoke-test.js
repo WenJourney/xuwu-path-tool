@@ -2,9 +2,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const os = require("os");
 const sharp = require("sharp");
-const { buildSquareCropRect, shouldFlagForReview } = require("../electron/export-utils");
-
-const OUTPUT_SIZE = 1500;
+const { buildSquareCropRect, resolveSquareCropRect, shouldFlagForReview } = require("../electron/export-utils");
 
 function buildCombinedPath(prefix, relativePath) {
   const cleanPrefix = String(prefix || "").trim().replace(/^\/+|\/+$/g, "");
@@ -15,15 +13,13 @@ async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   const metadata = await sharp(sourcePath).metadata();
   const extension = path.extname(sourcePath).toLowerCase();
   const tempPath = path.join(path.dirname(sourcePath), `.${path.basename(sourcePath)}.tmp${extension}`);
+  const squareCropRect = resolveSquareCropRect(metadata, cropRect);
   const pipeline = sharp(sourcePath)
     .extract({
-      left: Math.min(Math.max(0, cropRect.left), metadata.width - 1),
-      top: Math.min(Math.max(0, cropRect.top), metadata.height - 1),
-      width: Math.min(cropRect.width, metadata.width - cropRect.left),
-      height: Math.min(cropRect.height, metadata.height - cropRect.top)
-    })
-    .resize(OUTPUT_SIZE, OUTPUT_SIZE, {
-      fit: "fill"
+      left: squareCropRect.left,
+      top: squareCropRect.top,
+      width: squareCropRect.width,
+      height: squareCropRect.height
     });
 
   if (extension === ".png") {
@@ -92,10 +88,15 @@ async function main() {
   }
 
   const cropRect = buildSquareCropRect({ width: 1200, height: 800 }, 50);
+  const resolvedCropRect = resolveSquareCropRect({ width: 1200, height: 800 }, cropRect);
+  if (resolvedCropRect.width !== resolvedCropRect.height || resolvedCropRect.width !== 800) {
+    throw new Error("裁剪区域必须先解析成严格正方形，不能拉伸非正方形区域。");
+  }
+
   await replaceImageWithSquareCrop(reviewPath, cropRect);
   const updatedMeta = await sharp(reviewPath).metadata();
-  if (updatedMeta.width !== OUTPUT_SIZE || updatedMeta.height !== OUTPUT_SIZE || updatedMeta.format !== "jpeg") {
-    throw new Error("非正方形图片没有被正确覆盖为 1500x1500 JPG。");
+  if (updatedMeta.width !== 800 || updatedMeta.height !== 800 || updatedMeta.format !== "jpeg") {
+    throw new Error("非正方形图片应按原图短边裁剪覆盖，不能拉伸或放大。");
   }
 
   console.log("Smoke tests passed for folder path workflow.");

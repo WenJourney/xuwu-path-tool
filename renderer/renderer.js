@@ -36,9 +36,10 @@ const elements = {
 
 let toastTimer = null;
 
-function fileUrlFromPath(assetPath) {
+function fileUrlFromPath(assetPath, cacheKey = "") {
   const normalized = assetPath.replace(/\\/g, "/");
-  return `file://${encodeURI(normalized)}`;
+  const url = `file://${encodeURI(normalized)}`;
+  return cacheKey ? `${url}?v=${encodeURIComponent(cacheKey)}` : url;
 }
 
 function setStatus(message, isError = false) {
@@ -109,7 +110,7 @@ function renderLibraryList() {
 
     const flag = item.requiresReview ? `<span class="review-badge">需检查</span>` : "";
     card.innerHTML = `
-      <img src="${fileUrlFromPath(item.thumbnailPath)}" alt="${item.filename}" />
+      <img src="${fileUrlFromPath(item.thumbnailPath, item.cacheKey)}" alt="${item.filename}" />
       <div>
         <strong>${item.filename}</strong>
         <span class="muted">${item.width} × ${item.height}</span>
@@ -175,7 +176,7 @@ function renderPreview() {
 
   const { width, height } = state.selectedDimensions;
   const viewportSize = elements.cropViewport.clientWidth || 560;
-  elements.previewImage.src = fileUrlFromPath(state.selectedItem.assetPath);
+  elements.previewImage.src = fileUrlFromPath(state.selectedItem.assetPath, state.selectedItem.cacheKey);
   elements.cropViewport.classList.toggle("crop-required", width !== height && !state.cropAdjusted);
 
   if (width === height) {
@@ -228,7 +229,8 @@ function updateActionState() {
 function mapFolderItem(item) {
   return {
     ...item,
-    thumbnailPath: item.thumbnailPath || item.assetPath
+    thumbnailPath: item.thumbnailPath || item.assetPath,
+    cacheKey: String(Date.now())
   };
 }
 
@@ -391,16 +393,19 @@ elements.copyPathButton.addEventListener("click", async () => {
         sourcePath: state.selectedItem.assetPath,
         cropRect: getSquareCropRect()
       });
+      const cacheKey = String(Date.now());
       state.selectedDimensions = updatedDimensions;
       state.cropAdjusted = false;
       state.selectedItem.width = updatedDimensions.width;
       state.selectedItem.height = updatedDimensions.height;
+      state.selectedItem.cacheKey = cacheKey;
       const itemIndex = state.folderItems.findIndex((item) => item.id === state.selectedItem.id);
       if (itemIndex !== -1) {
         state.folderItems[itemIndex] = {
           ...state.folderItems[itemIndex],
           width: updatedDimensions.width,
-          height: updatedDimensions.height
+          height: updatedDimensions.height,
+          cacheKey
         };
       }
       filterLibrary(elements.searchInput.value);

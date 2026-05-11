@@ -32,6 +32,23 @@ function buildSquareCropRect(dimensions, cropOffset = 50) {
   };
 }
 
+function resolveSquareCropRect(metadata, cropRect) {
+  const imageWidth = Math.max(1, Math.round(metadata.width));
+  const imageHeight = Math.max(1, Math.round(metadata.height));
+  const requestedLeft = Math.max(0, Math.round(cropRect.left));
+  const requestedTop = Math.max(0, Math.round(cropRect.top));
+  const requestedWidth = Math.max(1, Math.round(cropRect.width));
+  const requestedHeight = Math.max(1, Math.round(cropRect.height));
+  const cropSize = Math.max(1, Math.min(requestedWidth, requestedHeight, imageWidth, imageHeight));
+
+  return {
+    left: Math.min(requestedLeft, imageWidth - cropSize),
+    top: Math.min(requestedTop, imageHeight - cropSize),
+    width: cropSize,
+    height: cropSize
+  };
+}
+
 function shouldFlagForReview(filename) {
   const baseName = String(filename || "").replace(/\.[^.]+$/, "");
   const parts = baseName.split("_");
@@ -44,5 +61,6 @@ function shouldFlagForReview(filename) {
 module.exports = {
   sanitizeFileName,
   buildSquareCropRect,
+  resolveSquareCropRect,
   shouldFlagForReview
 };

@@ -2,9 +2,8 @@ const { app, BrowserWindow, clipboard, dialog, ipcMain } = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
 const sharp = require("sharp");
-const { shouldFlagForReview } = require("./export-utils");
+const { resolveSquareCropRect, shouldFlagForReview } = require("./export-utils");
 
-const OUTPUT_SIZE = 1500;
 const SUPPORTED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"]);
 
 function getAppIconPath() {
@@ -180,10 +179,7 @@ async function replaceImageWithSquareCrop(sourcePath, cropRect) {
     throw new Error("无法读取原图尺寸。");
   }
 
-  const left = Math.max(0, Math.round(cropRect.left));
-  const top = Math.max(0, Math.round(cropRect.top));
-  const width = Math.max(1, Math.round(cropRect.width));
-  const height = Math.max(1, Math.round(cropRect.height));
+  const squareCropRect = resolveSquareCropRect(metadata, cropRect);
   const extension = path.extname(sourcePath).toLowerCase();
   const tempPath = path.join(
     path.dirname(sourcePath),
@@ -192,21 +188,18 @@ async function replaceImageWithSquareCrop(sourcePath, cropRect) {
 
   const pipeline = sharp(sourcePath)
     .extract({
-      left: Math.min(left, metadata.width - 1),
-      top: Math.min(top, metadata.height - 1),
-      width: Math.min(width, metadata.width - left),
-      height: Math.min(height, metadata.height - top)
-    })
-    .resize(OUTPUT_SIZE, OUTPUT_SIZE, {
-      fit: "fill"
+      left: squareCropRect.left,
+      top: squareCropRect.top,
+      width: squareCropRect.width,
+      height: squareCropRect.height
     });
 
   await getSharpWriter(pipeline, extension).toFile(tempPath);
   await fs.rename(tempPath, sourcePath);
 
   return {
-    width: OUTPUT_SIZE,
-    height: OUTPUT_SIZE
+    width: squareCropRect.width,
+    height: squareCropRect.height
   };
 }
 
@@ -229,8 +222,7 @@ ipcMain.handle("app:bootstrap", async () => {
     config: {
       folderPath: folderData.folderPath,
       folderName: folderData.folderName,
-      pathPrefix: settings.pathPrefix,
-      outputSize: OUTPUT_SIZE
+      pathPrefix: settings.pathPrefix
     },
     folderItems: folderData.items
   };
