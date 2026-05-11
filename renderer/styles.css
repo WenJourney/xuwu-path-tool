@@ -230,15 +230,20 @@ input[type="text"] {
   align-items: center;
   width: 100%;
   min-height: 114px;
-  height: 114px;
   border-radius: 16px;
   border: 1px solid rgba(84, 58, 28, 0.08);
   background: rgba(255, 255, 255, 0.78);
   padding: 12px;
   cursor: pointer;
   text-align: left;
-  overflow: hidden;
+  overflow: visible;
   transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.library-card > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 
 .library-card.selected {
@@ -257,10 +262,9 @@ input[type="text"] {
 
 .library-card strong {
   display: block;
-  margin-bottom: 4px;
   font-size: 14px;
   line-height: 1.32;
-  max-height: 56px;
+  max-height: 38px;
   overflow: hidden;
   word-break: break-all;
 }
@@ -268,7 +272,7 @@ input[type="text"] {
 .review-badge {
   display: inline-flex;
   width: fit-content;
-  margin-top: 8px;
+  margin-top: 4px;
   border-radius: 999px;
   padding: 3px 8px;
   background: rgba(197, 75, 0, 0.14);
