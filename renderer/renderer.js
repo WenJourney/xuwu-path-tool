@@ -16,6 +16,7 @@ const elements = {
   libraryList: document.getElementById("libraryList"),
   selectFolderButton: document.getElementById("selectFolderButton"),
   previewPanel: document.getElementById("previewPanel"),
+  previewReviewBadge: document.getElementById("previewReviewBadge"),
   imageMeta: document.getElementById("imageMeta"),
   emptyState: document.getElementById("emptyState"),
   editorSection: document.getElementById("editorSection"),
@@ -250,6 +251,7 @@ function setFolderData(folderPath, folderName, items) {
     : "未选择图片";
   elements.emptyState.classList.remove("hidden");
   elements.editorSection.classList.add("hidden");
+  elements.previewReviewBadge.classList.add("hidden");
   elements.searchInput.value = "";
   renderLibraryList();
   updateActionState();
@@ -263,8 +265,8 @@ async function selectItem(item) {
     state.cropAdjusted = false;
     state.selectedDimensions = await window.desktopAPI.probeImage(item.assetPath);
 
-    const reviewText = item.requiresReview ? " / 需检查" : "";
-    elements.imageMeta.textContent = `${item.relativePath} / ${state.selectedDimensions.width} × ${state.selectedDimensions.height}${reviewText}`;
+    elements.imageMeta.textContent = `${item.relativePath} / ${state.selectedDimensions.width} × ${state.selectedDimensions.height}`;
+    elements.previewReviewBadge.classList.toggle("hidden", !item.requiresReview);
     elements.emptyState.classList.add("hidden");
     elements.editorSection.classList.remove("hidden");
     elements.cropSlider.value = "50";

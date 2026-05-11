@@ -318,6 +318,18 @@ input[type="text"] {
   margin-bottom: 16px;
 }
 
+.preview-review-badge {
+  display: inline-flex;
+  margin-top: 44px;
+  border-radius: 4px;
+  padding: 7px 14px;
+  background: rgba(197, 75, 0, 0.14);
+  color: var(--accent-strong);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 .meta-text {
   color: var(--muted);
   font-size: 13px;
