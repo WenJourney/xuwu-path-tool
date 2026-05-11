@@ -52,10 +52,10 @@ function resolveSquareCropRect(metadata, cropRect) {
 function shouldFlagForReview(filename) {
   const baseName = String(filename || "").replace(/\.[^.]+$/, "");
   const parts = baseName.split("_");
-  if (parts.length < 2) {
+  if (parts.length < 3) {
     return false;
   }
-  return parts[parts.length - 2].toLowerCase() === "true";
+  return parts[parts.length - 3].toLowerCase() === "true";
 }
 
 module.exports = {

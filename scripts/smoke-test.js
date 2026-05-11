@@ -39,8 +39,8 @@ async function main() {
   const nestedPath = path.join(folderPath, "sub");
   await fs.mkdir(nestedPath, { recursive: true });
 
-  const squarePath = path.join(folderPath, "product_alpha_false_01.jpg");
-  const reviewPath = path.join(nestedPath, "product_beta_true_02.jpg");
+  const squarePath = path.join(folderPath, "product_alpha_false_01_main.jpg");
+  const reviewPath = path.join(nestedPath, "product_beta_true_02_main.jpg");
   await sharp({
     create: {
       width: 800,
