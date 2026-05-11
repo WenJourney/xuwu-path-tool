@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("desktopAPI", {
   getDroppedFilePath: (file) => webUtils.getPathForFile(file),
   copyText: (text) => ipcRenderer.invoke("clipboard:copyText", text),
   setPathPrefix: (pathPrefix) => ipcRenderer.invoke("settings:setPathPrefix", pathPrefix),
+  clearFolderPath: () => ipcRenderer.invoke("settings:clearFolderPath"),
   probeImage: (assetPath) => ipcRenderer.invoke("image:probe", assetPath),
   replaceWithCrop: (payload) => ipcRenderer.invoke("image:replaceWithCrop", payload)
 });

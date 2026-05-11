@@ -238,6 +238,15 @@ ipcMain.handle("settings:setPathPrefix", async (_event, pathPrefix) => {
   return { pathPrefix: nextPathPrefix };
 });
 
+ipcMain.handle("settings:clearFolderPath", async () => {
+  const settings = await readSettings();
+  await writeSettings({
+    ...settings,
+    folderPath: ""
+  });
+  return { ok: true };
+});
+
 ipcMain.handle("clipboard:copyText", async (_event, text) => {
   clipboard.writeText(String(text || ""));
   return { ok: true };

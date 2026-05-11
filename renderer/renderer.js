@@ -30,6 +30,7 @@ const elements = {
   selectedFolderInput: document.getElementById("selectedFolderInput"),
   pathPreviewText: document.getElementById("pathPreviewText"),
   chooseFolderButton: document.getElementById("chooseFolderButton"),
+  clearFolderButton: document.getElementById("clearFolderButton"),
   copyPathButton: document.getElementById("copyPathButton"),
   statusMessage: document.getElementById("statusMessage"),
   toast: document.getElementById("toast")
@@ -321,6 +322,11 @@ elements.searchInput.addEventListener("input", (event) => {
 
 elements.selectFolderButton.addEventListener("click", selectImageFolder);
 elements.chooseFolderButton.addEventListener("click", selectImageFolder);
+elements.clearFolderButton.addEventListener("click", async () => {
+  await window.desktopAPI.clearFolderPath();
+  setFolderData("", "", []);
+  setStatus("已清空当前文件夹。");
+});
 
 ["dragenter", "dragover", "drop"].forEach((eventName) => {
   window.addEventListener(eventName, (event) => {
