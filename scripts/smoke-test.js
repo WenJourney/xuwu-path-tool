@@ -81,6 +81,16 @@ async function main() {
     throw new Error("路径组合结果不符合预期。");
   }
 
+  const trimmedCombinedPath = buildCombinedPath("/products/", relativePath);
+  if (trimmedCombinedPath !== `products/${relativePath}`) {
+    throw new Error("路径组合应自动去掉输入内容两侧的斜杠。");
+  }
+
+  const noPrefixPath = buildCombinedPath("", relativePath);
+  if (noPrefixPath !== relativePath) {
+    throw new Error("没有输入内容时，应只复制文件夹相对路径。");
+  }
+
   const cropRect = buildSquareCropRect({ width: 1200, height: 800 }, 50);
   await replaceImageWithSquareCrop(reviewPath, cropRect);
   const updatedMeta = await sharp(reviewPath).metadata();

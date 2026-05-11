@@ -296,6 +296,17 @@ async function selectImageFolder() {
   }
 }
 
+async function scanFolderPath(folderPath) {
+  try {
+    setStatus("正在读取文件夹...");
+    const result = await window.desktopAPI.scanFolderPath(folderPath);
+    setFolderData(result.folderPath, result.folderName, result.items || []);
+    setStatus(`已读取 ${result.items.length} 张图片。`);
+  } catch (error) {
+    setStatus(error.message || "读取文件夹失败。", true);
+  }
+}
+
 elements.searchInput.addEventListener("input", (event) => {
   filterLibrary(event.target.value);
 });
@@ -333,9 +344,15 @@ elements.chooseFolderButton.addEventListener("click", selectImageFolder);
   });
 });
 
-elements.previewPanel.addEventListener("drop", () => {
+elements.previewPanel.addEventListener("drop", async (event) => {
   setDragActive(false);
-  setStatus("请使用“选择图片文件夹”按钮选择文件夹。", true);
+  const [file] = Array.from(event.dataTransfer?.files || []);
+  const droppedPath = file ? window.desktopAPI.getDroppedFilePath(file) : "";
+  if (!droppedPath) {
+    setStatus("无法读取拖入的文件夹，请使用选择按钮。", true);
+    return;
+  }
+  await scanFolderPath(droppedPath);
 });
 
 elements.cropSlider.addEventListener("input", (event) => {
@@ -355,6 +372,9 @@ elements.copyPathButton.addEventListener("click", async () => {
     if (!state.selectedItem || !state.selectedDimensions) {
       return;
     }
+
+    elements.copyPathButton.disabled = true;
+    elements.copyPathButton.textContent = "处理中...";
 
     if (state.selectedDimensions.width !== state.selectedDimensions.height) {
       const updatedDimensions = await window.desktopAPI.replaceWithCrop({
@@ -382,6 +402,9 @@ elements.copyPathButton.addEventListener("click", async () => {
     showToast("路径已复制");
   } catch (error) {
     setStatus(error.message || "获取路径失败。", true);
+  } finally {
+    elements.copyPathButton.textContent = "获取路径";
+    updateActionState();
   }
 });
 

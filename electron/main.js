@@ -123,6 +123,26 @@ async function scanFolder(folderPath) {
   };
 }
 
+async function scanAndRememberFolder(folderPath) {
+  const stats = await fs.stat(folderPath);
+  if (!stats.isDirectory()) {
+    throw new Error("请选择一个图片文件夹。");
+  }
+
+  const settings = await readSettings();
+  const folderData = await scanFolder(folderPath);
+  await writeSettings({
+    ...settings,
+    folderPath
+  });
+
+  return {
+    folderPath: folderData.folderPath,
+    folderName: folderData.folderName,
+    items: folderData.items
+  };
+}
+
 function getSharpWriter(pipeline, extension) {
   if (extension === ".png") {
     return pipeline.png({
@@ -243,14 +263,19 @@ ipcMain.handle("dialog:selectImageFolder", async () => {
   }
 
   const folderPath = result.filePaths[0];
-  const folderData = await scanFolder(folderPath);
-  await writeSettings({
-    ...settings,
-    folderPath
-  });
+  const folderData = await scanAndRememberFolder(folderPath);
 
   return {
     canceled: false,
+    folderPath: folderData.folderPath,
+    folderName: folderData.folderName,
+    items: folderData.items
+  };
+});
+
+ipcMain.handle("folder:scanPath", async (_event, folderPath) => {
+  const folderData = await scanAndRememberFolder(folderPath);
+  return {
     folderPath: folderData.folderPath,
     folderName: folderData.folderName,
     items: folderData.items
