@@ -85,7 +85,8 @@ function setDragActive(active) {
   elements.emptyState.classList.toggle("drag-active", active);
 }
 
-function renderLibraryList() {
+function renderLibraryList({ preserveScroll = false } = {}) {
+  const previousScrollTop = preserveScroll ? elements.libraryList.scrollTop : 0;
   elements.libraryList.innerHTML = "";
 
   if (!state.selectedFolderPath) {
@@ -107,6 +108,7 @@ function renderLibraryList() {
   for (const item of state.filteredItems) {
     const card = document.createElement("button");
     card.type = "button";
+    card.dataset.itemId = item.id;
     card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}`;
 
     const flag = item.requiresReview ? `<span class="review-badge">需检查</span>` : "";
@@ -123,9 +125,16 @@ function renderLibraryList() {
     });
     elements.libraryList.appendChild(card);
   }
+  elements.libraryList.scrollTop = previousScrollTop;
 }
 
-function filterLibrary(query) {
+function updateLibrarySelection() {
+  for (const card of elements.libraryList.querySelectorAll(".library-card")) {
+    card.classList.toggle("selected", card.dataset.itemId === state.selectedItem?.id);
+  }
+}
+
+function filterLibrary(query, { preserveScroll = false } = {}) {
   const normalized = query.trim().toLowerCase();
   state.filteredItems = state.folderItems.filter((item) => {
     if (!normalized) {
@@ -133,7 +142,7 @@ function filterLibrary(query) {
     }
     return item.filename.toLowerCase().includes(normalized) || item.relativePath.toLowerCase().includes(normalized);
   });
-  renderLibraryList();
+  renderLibraryList({ preserveScroll });
 }
 
 function getSquareCropRect() {
@@ -272,7 +281,7 @@ async function selectItem(item) {
     elements.cropSlider.value = "50";
     renderPreview();
     updateActionState();
-    renderLibraryList();
+    updateLibrarySelection();
   } catch (error) {
     setStatus(error.message || "读取图片失败。", true);
   }
@@ -414,7 +423,7 @@ elements.copyPathButton.addEventListener("click", async () => {
           cacheKey
         };
       }
-      filterLibrary(elements.searchInput.value);
+      filterLibrary(elements.searchInput.value, { preserveScroll: true });
       renderPreview();
     }
 
