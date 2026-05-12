@@ -6,6 +6,8 @@ const state = {
   selectedFolderPath: "",
   selectedFolderName: "",
   pathPrefix: "",
+  hongmallBarcodes: [],
+  excelFileName: "",
   cropAxis: "none",
   cropOffset: 0,
   cropAdjusted: false
@@ -15,8 +17,9 @@ const elements = {
   searchInput: document.getElementById("searchInput"),
   libraryList: document.getElementById("libraryList"),
   selectFolderButton: document.getElementById("selectFolderButton"),
+  importExcelButton: document.getElementById("importExcelButton"),
   previewPanel: document.getElementById("previewPanel"),
-  previewReviewBadge: document.getElementById("previewReviewBadge"),
+  previewBadgeRow: document.getElementById("previewBadgeRow"),
   imageMeta: document.getElementById("imageMeta"),
   emptyState: document.getElementById("emptyState"),
   editorSection: document.getElementById("editorSection"),
@@ -85,6 +88,46 @@ function setDragActive(active) {
   elements.emptyState.classList.toggle("drag-active", active);
 }
 
+function itemMatchesHongmallBarcode(item) {
+  const filename = String(item.filename || "").toLowerCase();
+  return state.hongmallBarcodes.some((barcode) => barcode && filename.includes(String(barcode).toLowerCase()));
+}
+
+function applyHongmallMatches() {
+  state.folderItems = state.folderItems.map((item) => ({
+    ...item,
+    isHongmall: itemMatchesHongmallBarcode(item)
+  }));
+  state.filteredItems = state.filteredItems.map((item) => ({
+    ...item,
+    isHongmall: itemMatchesHongmallBarcode(item)
+  }));
+
+  if (state.selectedItem) {
+    state.selectedItem = {
+      ...state.selectedItem,
+      isHongmall: itemMatchesHongmallBarcode(state.selectedItem)
+    };
+  }
+}
+
+function buildBadgeHtml(item, className) {
+  const badges = [];
+  if (item?.requiresReview) {
+    badges.push(`<span class="${className}">需检查</span>`);
+  }
+  if (item?.isHongmall) {
+    badges.push(`<span class="${className}">hongmall</span>`);
+  }
+  return badges.join("");
+}
+
+function renderPreviewBadges() {
+  const badgeHtml = buildBadgeHtml(state.selectedItem, "preview-badge");
+  elements.previewBadgeRow.innerHTML = badgeHtml;
+  elements.previewBadgeRow.classList.toggle("hidden", !badgeHtml);
+}
+
 function renderLibraryList({ preserveScroll = false } = {}) {
   const previousScrollTop = preserveScroll ? elements.libraryList.scrollTop : 0;
   elements.libraryList.innerHTML = "";
@@ -111,7 +154,7 @@ function renderLibraryList({ preserveScroll = false } = {}) {
     card.dataset.itemId = item.id;
     card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}`;
 
-    const flag = item.requiresReview ? `<span class="review-badge">需检查</span>` : "";
+    const flag = buildBadgeHtml(item, "review-badge");
     card.innerHTML = `
       <img src="${fileUrlFromPath(item.thumbnailPath, item.cacheKey)}" alt="${item.filename}" />
       <div>
@@ -248,6 +291,7 @@ function setFolderData(folderPath, folderName, items) {
   state.selectedFolderPath = folderPath || "";
   state.selectedFolderName = folderName || "";
   state.folderItems = items.map(mapFolderItem);
+  applyHongmallMatches();
   state.filteredItems = [...state.folderItems];
   state.selectedItem = null;
   state.selectedDimensions = null;
@@ -260,7 +304,8 @@ function setFolderData(folderPath, folderName, items) {
     : "未选择图片";
   elements.emptyState.classList.remove("hidden");
   elements.editorSection.classList.add("hidden");
-  elements.previewReviewBadge.classList.add("hidden");
+  elements.previewBadgeRow.classList.add("hidden");
+  elements.previewBadgeRow.innerHTML = "";
   elements.searchInput.value = "";
   renderLibraryList();
   updateActionState();
@@ -275,7 +320,7 @@ async function selectItem(item) {
     state.selectedDimensions = await window.desktopAPI.probeImage(item.assetPath);
 
     elements.imageMeta.textContent = `${item.relativePath} / ${state.selectedDimensions.width} × ${state.selectedDimensions.height}`;
-    elements.previewReviewBadge.classList.toggle("hidden", !item.requiresReview);
+    renderPreviewBadges();
     elements.emptyState.classList.add("hidden");
     elements.editorSection.classList.remove("hidden");
     elements.cropSlider.value = "50";
@@ -324,11 +369,33 @@ async function scanFolderPath(folderPath) {
   }
 }
 
+async function importExcel() {
+  try {
+    setStatus("正在读取 Excel...");
+    const result = await window.desktopAPI.selectExcel();
+    if (result.canceled) {
+      setStatus("");
+      return;
+    }
+
+    state.hongmallBarcodes = result.hongmallBarcodes || [];
+    state.excelFileName = result.filename || "";
+    applyHongmallMatches();
+    filterLibrary(elements.searchInput.value, { preserveScroll: true });
+    renderPreviewBadges();
+    updateLibrarySelection();
+    setStatus(`已导入 ${state.excelFileName}，匹配 ${state.hongmallBarcodes.length} 个 hongmall barcode。`);
+  } catch (error) {
+    setStatus(error.message || "读取 Excel 失败。", true);
+  }
+}
+
 elements.searchInput.addEventListener("input", (event) => {
   filterLibrary(event.target.value);
 });
 
 elements.selectFolderButton.addEventListener("click", selectImageFolder);
+elements.importExcelButton.addEventListener("click", importExcel);
 elements.clearFolderButton.addEventListener("click", async () => {
   await window.desktopAPI.clearFolderPath();
   setFolderData("", "", []);

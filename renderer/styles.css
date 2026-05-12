@@ -121,6 +121,7 @@ h2 {
 
 .source-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: stretch;
   margin-bottom: 16px;
@@ -273,7 +274,7 @@ input[type="text"] {
 .review-badge {
   display: inline-flex;
   width: fit-content;
-  margin-top: 4px;
+  margin: 4px 6px 0 0;
   border-radius: 999px;
   padding: 3px 8px;
   background: rgba(197, 75, 0, 0.14);
@@ -323,9 +324,15 @@ input[type="text"] {
   margin-bottom: 16px;
 }
 
-.preview-review-badge {
-  display: inline-flex;
+.preview-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 44px;
+}
+
+.preview-badge {
+  display: inline-flex;
   border-radius: 4px;
   padding: 7px 14px;
   background: rgba(197, 75, 0, 0.14);

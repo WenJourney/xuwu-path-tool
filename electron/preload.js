@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 contextBridge.exposeInMainWorld("desktopAPI", {
   bootstrap: () => ipcRenderer.invoke("app:bootstrap"),
   selectImageFolder: () => ipcRenderer.invoke("dialog:selectImageFolder"),
+  selectExcel: () => ipcRenderer.invoke("dialog:selectExcel"),
   scanFolderPath: (folderPath) => ipcRenderer.invoke("folder:scanPath", folderPath),
   getDroppedFilePath: (file) => webUtils.getPathForFile(file),
   copyText: (text) => ipcRenderer.invoke("clipboard:copyText", text),
