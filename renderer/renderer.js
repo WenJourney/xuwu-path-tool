@@ -337,6 +337,8 @@ async function bootstrap() {
   try {
     const data = await window.desktopAPI.bootstrap();
     state.pathPrefix = data.config.pathPrefix || "";
+    state.hongmallBarcodes = data.config.hongmallBarcodes || [];
+    state.excelFileName = data.config.excelFileName || "";
     elements.pathPrefixInput.value = state.pathPrefix;
     setFolderData(data.config.folderPath || "", data.config.folderName || "", data.folderItems || []);
   } catch (error) {

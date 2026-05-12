@@ -8,7 +8,11 @@ function normalizeBarcode(value) {
   if (typeof value === "number" && Number.isFinite(value)) {
     return Number.isInteger(value) ? String(value) : String(value).replace(/\.0+$/, "");
   }
-  return String(value || "").trim().replace(/\.0+$/, "");
+  const stringValue = String(value || "").trim();
+  if (/^\d+(?:\.0+)?$/.test(stringValue)) {
+    return stringValue.replace(/\.0+$/, "");
+  }
+  return stringValue;
 }
 
 function readHongmallBarcodesFromExcel(excelPath) {

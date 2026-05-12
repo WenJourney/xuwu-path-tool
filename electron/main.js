@@ -21,11 +21,13 @@ async function readSettings() {
     const parsed = JSON.parse(raw);
     return {
       folderPath: typeof parsed.folderPath === "string" ? parsed.folderPath : "",
+      excelPath: typeof parsed.excelPath === "string" ? parsed.excelPath : "",
       pathPrefix: typeof parsed.pathPrefix === "string" ? parsed.pathPrefix : ""
     };
   } catch {
     return {
       folderPath: "",
+      excelPath: "",
       pathPrefix: ""
     };
   }
@@ -219,11 +221,25 @@ ipcMain.handle("app:bootstrap", async () => {
     folderData.folderName = "";
   }
 
+  let hongmallBarcodes = [];
+  let excelFileName = "";
+  if (settings.excelPath) {
+    try {
+      hongmallBarcodes = readHongmallBarcodesFromExcel(settings.excelPath);
+      excelFileName = path.basename(settings.excelPath);
+    } catch {
+      hongmallBarcodes = [];
+      excelFileName = "";
+    }
+  }
+
   return {
     config: {
       folderPath: folderData.folderPath,
       folderName: folderData.folderName,
-      pathPrefix: settings.pathPrefix
+      pathPrefix: settings.pathPrefix,
+      excelFileName,
+      hongmallBarcodes
     },
     folderItems: folderData.items
   };
@@ -292,6 +308,11 @@ ipcMain.handle("dialog:selectExcel", async () => {
 
   const excelPath = result.filePaths[0];
   const hongmallBarcodes = readHongmallBarcodesFromExcel(excelPath);
+  const settings = await readSettings();
+  await writeSettings({
+    ...settings,
+    excelPath
+  });
   return {
     canceled: false,
     excelPath,
