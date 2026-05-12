@@ -271,10 +271,17 @@ input[type="text"] {
   word-break: break-all;
 }
 
+.thumbnail-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
 .review-badge {
   display: inline-flex;
   width: fit-content;
-  margin: 4px 6px 0 0;
+  margin-top: 4px;
   border-radius: 999px;
   padding: 3px 8px;
   background: rgba(197, 75, 0, 0.14);

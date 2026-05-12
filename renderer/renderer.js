@@ -154,7 +154,8 @@ function renderLibraryList({ preserveScroll = false } = {}) {
     card.dataset.itemId = item.id;
     card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}`;
 
-    const flag = buildBadgeHtml(item, "review-badge");
+    const badgeHtml = buildBadgeHtml(item, "review-badge");
+    const flag = badgeHtml ? `<div class="thumbnail-badge-row">${badgeHtml}</div>` : "";
     card.innerHTML = `
       <img src="${fileUrlFromPath(item.thumbnailPath, item.cacheKey)}" alt="${item.filename}" />
       <div>
