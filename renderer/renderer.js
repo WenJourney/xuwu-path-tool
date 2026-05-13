@@ -34,6 +34,7 @@ const elements = {
   pathPreviewText: document.getElementById("pathPreviewText"),
   clearFolderButton: document.getElementById("clearFolderButton"),
   copyPathButton: document.getElementById("copyPathButton"),
+  copySubPathButton: document.getElementById("copySubPathButton"),
   statusMessage: document.getElementById("statusMessage"),
   toast: document.getElementById("toast")
 };
@@ -277,6 +278,7 @@ function renderPreview() {
 function updateActionState() {
   const ready = Boolean(state.selectedItem && state.selectedDimensions);
   elements.copyPathButton.disabled = !ready;
+  elements.copySubPathButton.disabled = !ready;
   renderPathPreview();
 }
 
@@ -401,8 +403,10 @@ elements.selectFolderButton.addEventListener("click", selectImageFolder);
 elements.importExcelButton.addEventListener("click", importExcel);
 elements.clearFolderButton.addEventListener("click", async () => {
   await window.desktopAPI.clearFolderPath();
+  state.hongmallBarcodes = [];
+  state.excelFileName = "";
   setFolderData("", "", []);
-  setStatus("已清空当前文件夹。");
+  setStatus("已清空当前文件夹和 Excel。");
 });
 
 ["dragenter", "dragover", "drop"].forEach((eventName) => {
@@ -459,7 +463,7 @@ elements.pathPrefixInput.addEventListener("input", async (event) => {
   await window.desktopAPI.setPathPrefix(state.pathPrefix);
 });
 
-elements.copyPathButton.addEventListener("click", async () => {
+async function copyCurrentPath({ appendPipe = false } = {}) {
   try {
     if (!state.selectedItem || !state.selectedDimensions) {
       return;
@@ -473,7 +477,7 @@ elements.copyPathButton.addEventListener("click", async () => {
       }
 
       elements.copyPathButton.disabled = true;
-      elements.copyPathButton.textContent = "处理中...";
+      elements.copySubPathButton.disabled = true;
       const updatedDimensions = await window.desktopAPI.replaceWithCrop({
         sourcePath: state.selectedItem.assetPath,
         cropRect: getSquareCropRect()
@@ -497,16 +501,23 @@ elements.copyPathButton.addEventListener("click", async () => {
       renderPreview();
     }
 
-    const combinedPath = buildCombinedPath();
+    const combinedPath = `${buildCombinedPath()}${appendPipe ? "|" : ""}`;
     await window.desktopAPI.copyText(combinedPath);
     setStatus("");
     showToast("路径已复制");
   } catch (error) {
     setStatus(error.message || "获取路径失败。", true);
   } finally {
-    elements.copyPathButton.textContent = "获取路径";
     updateActionState();
   }
+}
+
+elements.copyPathButton.addEventListener("click", () => {
+  copyCurrentPath();
+});
+
+elements.copySubPathButton.addEventListener("click", () => {
+  copyCurrentPath({ appendPipe: true });
 });
 
 bootstrap();

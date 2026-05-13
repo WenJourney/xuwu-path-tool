@@ -259,7 +259,8 @@ ipcMain.handle("settings:clearFolderPath", async () => {
   const settings = await readSettings();
   await writeSettings({
     ...settings,
-    folderPath: ""
+    folderPath: "",
+    excelPath: ""
   });
   return { ok: true };
 });
