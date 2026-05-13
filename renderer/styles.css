@@ -510,11 +510,13 @@ input[type="range"] {
 }
 
 .output-card {
+  height: 126px;
   border-radius: 18px;
   padding: 16px;
   background: rgba(255, 248, 240, 0.86);
   border: 1px solid rgba(84, 58, 28, 0.08);
   margin-top: auto;
+  overflow: hidden;
 }
 
 .output-card p,
@@ -529,6 +531,8 @@ input[type="range"] {
 
 .output-card strong {
   display: block;
+  max-height: 72px;
+  overflow: auto;
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: break-all;
