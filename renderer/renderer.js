@@ -3,6 +3,7 @@ const state = {
   filteredItems: [],
   selectedItem: null,
   selectedDimensions: null,
+  selectedOrder: [],
   selectedFolderPath: "",
   selectedFolderName: "",
   pathPrefix: "",
@@ -15,6 +16,7 @@ const state = {
 
 const elements = {
   searchInput: document.getElementById("searchInput"),
+  selectionSummary: document.getElementById("selectionSummary"),
   libraryList: document.getElementById("libraryList"),
   selectFolderButton: document.getElementById("selectFolderButton"),
   importExcelButton: document.getElementById("importExcelButton"),
@@ -74,8 +76,12 @@ function buildCombinedPath() {
     return "";
   }
 
+  return buildPathForItem(state.selectedItem);
+}
+
+function buildPathForItem(item) {
   const prefix = sanitizePrefixInput(elements.pathPrefixInput.value);
-  const relativePath = state.selectedItem.relativePath;
+  const relativePath = item.relativePath;
   return prefix ? `${prefix}/${relativePath}` : relativePath;
 }
 
@@ -84,14 +90,32 @@ function buildCopyText({ appendPipe = false } = {}) {
   return appendPipe ? `${combinedPath}|` : combinedPath;
 }
 
+function buildBatchCopyText() {
+  return getSelectedItems().map(buildPathForItem).join("|");
+}
+
 function renderPathPreview() {
-  const combinedPath = buildCombinedPath();
+  const combinedPath = state.selectedOrder.length >= 2 ? buildBatchCopyText() : buildCombinedPath();
   elements.pathPreviewText.textContent = combinedPath || "等待选择图片";
 }
 
 function setDragActive(active) {
   elements.previewPanel.classList.toggle("drag-active", active);
   elements.emptyState.classList.toggle("drag-active", active);
+}
+
+function getSelectedItems() {
+  return state.selectedOrder
+    .map((id) => state.folderItems.find((item) => item.id === id))
+    .filter(Boolean);
+}
+
+function getSelectionIndex(itemId) {
+  return state.selectedOrder.indexOf(itemId);
+}
+
+function renderSelectionSummary() {
+  elements.selectionSummary.textContent = `已选 ${state.selectedOrder.length} 个`;
 }
 
 function itemMatchesHongmallBarcode(item) {
@@ -158,11 +182,17 @@ function renderLibraryList({ preserveScroll = false } = {}) {
     const card = document.createElement("button");
     card.type = "button";
     card.dataset.itemId = item.id;
-    card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}`;
+    const selectionIndex = getSelectionIndex(item.id);
+    const isChecked = selectionIndex !== -1;
+    card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}${isChecked ? " checked" : ""}`;
 
     const badgeHtml = buildBadgeHtml(item, "review-badge");
     const flag = badgeHtml ? `<div class="thumbnail-badge-row">${badgeHtml}</div>` : "";
     card.innerHTML = `
+      <label class="thumbnail-check" aria-label="选择图片">
+        <input type="checkbox" ${isChecked ? "checked" : ""} />
+        <span>${isChecked ? selectionIndex + 1 : ""}</span>
+      </label>
       <img src="${fileUrlFromPath(item.thumbnailPath, item.cacheKey)}" alt="${item.filename}" />
       <div>
         <strong>${item.filename}</strong>
@@ -170,6 +200,18 @@ function renderLibraryList({ preserveScroll = false } = {}) {
         ${flag}
       </div>
     `;
+    const checkbox = card.querySelector('input[type="checkbox"]');
+    const checkboxLabel = card.querySelector(".thumbnail-check");
+    checkboxLabel.addEventListener("click", (event) => {
+      event.stopPropagation();
+    });
+    checkbox.addEventListener("click", (event) => {
+      event.stopPropagation();
+    });
+    checkbox.addEventListener("change", (event) => {
+      event.stopPropagation();
+      toggleItemSelection(item.id, event.target.checked);
+    });
     card.addEventListener("click", () => {
       selectItem(item);
     });
@@ -180,8 +222,30 @@ function renderLibraryList({ preserveScroll = false } = {}) {
 
 function updateLibrarySelection() {
   for (const card of elements.libraryList.querySelectorAll(".library-card")) {
+    const selectionIndex = getSelectionIndex(card.dataset.itemId);
+    const checkbox = card.querySelector('input[type="checkbox"]');
+    const number = card.querySelector(".thumbnail-check span");
     card.classList.toggle("selected", card.dataset.itemId === state.selectedItem?.id);
+    card.classList.toggle("checked", selectionIndex !== -1);
+    if (checkbox) {
+      checkbox.checked = selectionIndex !== -1;
+    }
+    if (number) {
+      number.textContent = selectionIndex !== -1 ? String(selectionIndex + 1) : "";
+    }
   }
+}
+
+function toggleItemSelection(itemId, checked) {
+  if (checked && !state.selectedOrder.includes(itemId)) {
+    state.selectedOrder.push(itemId);
+  }
+  if (!checked) {
+    state.selectedOrder = state.selectedOrder.filter((id) => id !== itemId);
+  }
+  renderSelectionSummary();
+  updateActionState();
+  updateLibrarySelection();
 }
 
 function filterLibrary(query, { preserveScroll = false } = {}) {
@@ -281,9 +345,10 @@ function renderPreview() {
 }
 
 function updateActionState() {
-  const ready = Boolean(state.selectedItem && state.selectedDimensions);
+  const selectedCount = state.selectedOrder.length;
+  const ready = selectedCount >= 2 || Boolean(state.selectedItem && state.selectedDimensions);
   elements.copyPathButton.disabled = !ready;
-  elements.copySubPathButton.disabled = !ready;
+  elements.copySubPathButton.disabled = selectedCount >= 2 || !ready;
   renderPathPreview();
 }
 
@@ -303,6 +368,7 @@ function setFolderData(folderPath, folderName, items) {
   state.filteredItems = [...state.folderItems];
   state.selectedItem = null;
   state.selectedDimensions = null;
+  state.selectedOrder = [];
   state.cropOffset = 50;
   state.cropAdjusted = false;
 
@@ -316,6 +382,7 @@ function setFolderData(folderPath, folderName, items) {
   elements.previewBadgeRow.innerHTML = "";
   elements.searchInput.value = "";
   renderLibraryList();
+  renderSelectionSummary();
   updateActionState();
 }
 
@@ -470,6 +537,39 @@ elements.pathPrefixInput.addEventListener("input", async (event) => {
 
 async function copyCurrentPath({ appendPipe = false } = {}) {
   try {
+    const selectedItems = getSelectedItems();
+    if (selectedItems.length >= 2) {
+      const itemToCrop = selectedItems.find((item) => item.width !== item.height);
+      if (itemToCrop) {
+        const selectionNumber = getSelectionIndex(itemToCrop.id) + 1;
+        if (state.selectedItem?.id !== itemToCrop.id) {
+          await selectItem(itemToCrop);
+          window.alert(`第 ${selectionNumber} 张图片需要裁剪：${itemToCrop.filename}`);
+          return;
+        }
+
+        if (!state.cropAdjusted) {
+          window.alert(`第 ${selectionNumber} 张图片需要裁剪：${itemToCrop.filename}。请先移动裁剪滑块确认裁剪位置。`);
+          renderPreview();
+          return;
+        }
+
+        await cropSelectedImage();
+        const nextItemToCrop = getSelectedItems().find((item) => item.width !== item.height);
+        if (nextItemToCrop) {
+          const nextSelectionNumber = getSelectionIndex(nextItemToCrop.id) + 1;
+          await selectItem(nextItemToCrop);
+          window.alert(`第 ${nextSelectionNumber} 张图片需要裁剪：${nextItemToCrop.filename}`);
+          return;
+        }
+      }
+
+      await window.desktopAPI.copyText(buildBatchCopyText());
+      setStatus("");
+      showToast(`已复制 ${selectedItems.length} 张图片路径`);
+      return;
+    }
+
     if (!state.selectedItem || !state.selectedDimensions) {
       return;
     }
@@ -481,29 +581,7 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
         return;
       }
 
-      elements.copyPathButton.disabled = true;
-      elements.copySubPathButton.disabled = true;
-      const updatedDimensions = await window.desktopAPI.replaceWithCrop({
-        sourcePath: state.selectedItem.assetPath,
-        cropRect: getSquareCropRect()
-      });
-      const cacheKey = String(Date.now());
-      state.selectedDimensions = updatedDimensions;
-      state.cropAdjusted = false;
-      state.selectedItem.width = updatedDimensions.width;
-      state.selectedItem.height = updatedDimensions.height;
-      state.selectedItem.cacheKey = cacheKey;
-      const itemIndex = state.folderItems.findIndex((item) => item.id === state.selectedItem.id);
-      if (itemIndex !== -1) {
-        state.folderItems[itemIndex] = {
-          ...state.folderItems[itemIndex],
-          width: updatedDimensions.width,
-          height: updatedDimensions.height,
-          cacheKey
-        };
-      }
-      filterLibrary(elements.searchInput.value, { preserveScroll: true });
-      renderPreview();
+      await cropSelectedImage();
     }
 
     await window.desktopAPI.copyText(buildCopyText({ appendPipe }));
@@ -514,6 +592,32 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
   } finally {
     updateActionState();
   }
+}
+
+async function cropSelectedImage() {
+  elements.copyPathButton.disabled = true;
+  elements.copySubPathButton.disabled = true;
+  const updatedDimensions = await window.desktopAPI.replaceWithCrop({
+    sourcePath: state.selectedItem.assetPath,
+    cropRect: getSquareCropRect()
+  });
+  const cacheKey = String(Date.now());
+  state.selectedDimensions = updatedDimensions;
+  state.cropAdjusted = false;
+  state.selectedItem.width = updatedDimensions.width;
+  state.selectedItem.height = updatedDimensions.height;
+  state.selectedItem.cacheKey = cacheKey;
+  const itemIndex = state.folderItems.findIndex((item) => item.id === state.selectedItem.id);
+  if (itemIndex !== -1) {
+    state.folderItems[itemIndex] = {
+      ...state.folderItems[itemIndex],
+      width: updatedDimensions.width,
+      height: updatedDimensions.height,
+      cacheKey
+    };
+  }
+  filterLibrary(elements.searchInput.value, { preserveScroll: true });
+  renderPreview();
 }
 
 elements.copyPathButton.addEventListener("click", () => {

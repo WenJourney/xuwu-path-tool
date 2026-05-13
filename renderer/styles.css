@@ -169,6 +169,13 @@ button:disabled {
   color: var(--muted);
 }
 
+.selection-summary {
+  min-height: 20px;
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .format-toggle {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -226,6 +233,7 @@ input[type="text"] {
 }
 
 .library-card {
+  position: relative;
   display: grid;
   grid-template-columns: 72px 1fr;
   gap: 12px;
@@ -240,6 +248,48 @@ input[type="text"] {
   text-align: left;
   overflow: visible;
   transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.library-card.checked {
+  border-color: rgba(197, 75, 0, 0.46);
+}
+
+.thumbnail-check {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+}
+
+.thumbnail-check input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.thumbnail-check span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(84, 58, 28, 0.22);
+  background: rgba(255, 253, 249, 0.92);
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.thumbnail-check input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff9f3;
 }
 
 .library-card > div {
