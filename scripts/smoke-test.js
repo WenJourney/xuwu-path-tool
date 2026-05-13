@@ -8,7 +8,7 @@ const {
   readHongmallBarcodesFromExcel,
   readOriginalContentByBarcodeFromExcel
 } = require("../electron/excel-utils");
-const { buildSquareCropRect, resolveSquareCropRect, shouldFlagForReview } = require("../electron/export-utils");
+const { buildSquareCropRect, resolveSquareCropRect } = require("../electron/export-utils");
 
 function buildCombinedPath(prefix, relativePath) {
   const cleanPrefix = String(prefix || "").trim().replace(/^\/+|\/+$/g, "");
@@ -89,14 +89,6 @@ async function main() {
   })
     .jpeg()
     .toFile(hongmallImagePath);
-
-  if (shouldFlagForReview(path.basename(squarePath))) {
-    throw new Error("false 文件名不应显示需检查。");
-  }
-
-  if (!shouldFlagForReview(path.basename(reviewPath))) {
-    throw new Error("true 文件名应显示需检查。");
-  }
 
   const workbook = XLSX.utils.book_new();
   const worksheet = XLSX.utils.aoa_to_sheet([

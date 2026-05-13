@@ -3,7 +3,7 @@ const path = require("path");
 const fs = require("fs/promises");
 const sharp = require("sharp");
 const { readHongmallBarcodesFromExcel, readOriginalContentByBarcodeFromExcel } = require("./excel-utils");
-const { resolveSquareCropRect, shouldFlagForReview } = require("./export-utils");
+const { resolveSquareCropRect } = require("./export-utils");
 
 const SUPPORTED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"]);
 
@@ -111,8 +111,7 @@ async function scanFolder(folderPath) {
         height: metadata.height,
         assetPath: filePath,
         thumbnailPath: filePath,
-        relativePath,
-        requiresReview: shouldFlagForReview(filename)
+        relativePath
       });
     } catch {
       // Ignore files that look like images by extension but cannot be decoded.

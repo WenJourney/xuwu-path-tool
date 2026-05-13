@@ -157,9 +157,6 @@ function applyHongmallMatches() {
 
 function buildBadgeHtml(item, className) {
   const badges = [];
-  if (item?.requiresReview) {
-    badges.push(`<span class="${className}">需检查</span>`);
-  }
   if (item?.isHongmall) {
     badges.push(`<span class="${className}">hongmall</span>`);
   }
