@@ -9,6 +9,8 @@ const state = {
   pathPrefix: "",
   hongmallBarcodes: [],
   excelFileName: "",
+  originalContentByBarcode: {},
+  contentExcelFileName: "",
   cropAxis: "none",
   cropOffset: 0,
   cropAdjusted: false
@@ -20,8 +22,10 @@ const elements = {
   libraryList: document.getElementById("libraryList"),
   selectFolderButton: document.getElementById("selectFolderButton"),
   importExcelButton: document.getElementById("importExcelButton"),
+  importContentExcelButton: document.getElementById("importContentExcelButton"),
   previewPanel: document.getElementById("previewPanel"),
   previewBadgeRow: document.getElementById("previewBadgeRow"),
+  previewOriginalText: document.getElementById("previewOriginalText"),
   imageMeta: document.getElementById("imageMeta"),
   emptyState: document.getElementById("emptyState"),
   editorSection: document.getElementById("editorSection"),
@@ -123,6 +127,16 @@ function itemMatchesHongmallBarcode(item) {
   return state.hongmallBarcodes.some((barcode) => barcode && filename.includes(String(barcode).toLowerCase()));
 }
 
+function extractBarcodeFromFilename(filename) {
+  const match = String(filename || "").match(/\d{13}/);
+  return match ? match[0] : "";
+}
+
+function getOriginalContentForItem(item) {
+  const barcode = extractBarcodeFromFilename(item?.filename);
+  return barcode ? state.originalContentByBarcode[barcode] || "" : "";
+}
+
 function applyHongmallMatches() {
   state.folderItems = state.folderItems.map((item) => ({
     ...item,
@@ -156,6 +170,17 @@ function renderPreviewBadges() {
   const badgeHtml = buildBadgeHtml(state.selectedItem, "preview-badge");
   elements.previewBadgeRow.innerHTML = badgeHtml;
   elements.previewBadgeRow.classList.toggle("hidden", !badgeHtml);
+}
+
+function renderPreviewOriginalContent() {
+  const originalContent = getOriginalContentForItem(state.selectedItem);
+  elements.previewOriginalText.textContent = originalContent;
+  elements.previewOriginalText.classList.toggle("hidden", !originalContent);
+}
+
+function renderPreviewHeaderInfo() {
+  renderPreviewBadges();
+  renderPreviewOriginalContent();
 }
 
 function renderLibraryList({ preserveScroll = false } = {}) {
@@ -380,6 +405,8 @@ function setFolderData(folderPath, folderName, items) {
   elements.editorSection.classList.add("hidden");
   elements.previewBadgeRow.classList.add("hidden");
   elements.previewBadgeRow.innerHTML = "";
+  elements.previewOriginalText.classList.add("hidden");
+  elements.previewOriginalText.textContent = "";
   elements.searchInput.value = "";
   renderLibraryList();
   renderSelectionSummary();
@@ -395,7 +422,7 @@ async function selectItem(item) {
     state.selectedDimensions = await window.desktopAPI.probeImage(item.assetPath);
 
     elements.imageMeta.textContent = `${item.relativePath} / ${state.selectedDimensions.width} × ${state.selectedDimensions.height}`;
-    renderPreviewBadges();
+    renderPreviewHeaderInfo();
     elements.emptyState.classList.add("hidden");
     elements.editorSection.classList.remove("hidden");
     elements.cropSlider.value = "50";
@@ -413,6 +440,8 @@ async function bootstrap() {
     state.pathPrefix = data.config.pathPrefix || "";
     state.hongmallBarcodes = data.config.hongmallBarcodes || [];
     state.excelFileName = data.config.excelFileName || "";
+    state.originalContentByBarcode = data.config.originalContentByBarcode || {};
+    state.contentExcelFileName = data.config.contentExcelFileName || "";
     elements.pathPrefixInput.value = state.pathPrefix;
     setFolderData(data.config.folderPath || "", data.config.folderName || "", data.folderItems || []);
   } catch (error) {
@@ -467,16 +496,38 @@ async function importExcel() {
   }
 }
 
+async function importContentExcel() {
+  try {
+    setStatus("正在读取内容 Excel...");
+    const result = await window.desktopAPI.selectContentExcel();
+    if (result.canceled) {
+      setStatus("");
+      return;
+    }
+
+    state.originalContentByBarcode = result.originalContentByBarcode || {};
+    state.contentExcelFileName = result.filename || "";
+    renderPreviewOriginalContent();
+    const matchedCount = Object.keys(state.originalContentByBarcode).length;
+    setStatus(`已导入 ${state.contentExcelFileName}，读取 ${matchedCount} 条 Original EN 内容。`);
+  } catch (error) {
+    setStatus(error.message || "读取内容 Excel 失败。", true);
+  }
+}
+
 elements.searchInput.addEventListener("input", (event) => {
   filterLibrary(event.target.value);
 });
 
 elements.selectFolderButton.addEventListener("click", selectImageFolder);
 elements.importExcelButton.addEventListener("click", importExcel);
+elements.importContentExcelButton.addEventListener("click", importContentExcel);
 elements.clearFolderButton.addEventListener("click", async () => {
   await window.desktopAPI.clearFolderPath();
   state.hongmallBarcodes = [];
   state.excelFileName = "";
+  state.originalContentByBarcode = {};
+  state.contentExcelFileName = "";
   setFolderData("", "", []);
   setStatus("已清空当前文件夹和 Excel。");
 });

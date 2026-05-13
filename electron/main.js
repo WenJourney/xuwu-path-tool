@@ -2,7 +2,7 @@ const { app, BrowserWindow, clipboard, dialog, ipcMain } = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
 const sharp = require("sharp");
-const { readHongmallBarcodesFromExcel } = require("./excel-utils");
+const { readHongmallBarcodesFromExcel, readOriginalContentByBarcodeFromExcel } = require("./excel-utils");
 const { resolveSquareCropRect, shouldFlagForReview } = require("./export-utils");
 
 const SUPPORTED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"]);
@@ -22,12 +22,14 @@ async function readSettings() {
     return {
       folderPath: typeof parsed.folderPath === "string" ? parsed.folderPath : "",
       excelPath: typeof parsed.excelPath === "string" ? parsed.excelPath : "",
+      contentExcelPath: typeof parsed.contentExcelPath === "string" ? parsed.contentExcelPath : "",
       pathPrefix: typeof parsed.pathPrefix === "string" ? parsed.pathPrefix : ""
     };
   } catch {
     return {
       folderPath: "",
       excelPath: "",
+      contentExcelPath: "",
       pathPrefix: ""
     };
   }
@@ -233,13 +235,27 @@ ipcMain.handle("app:bootstrap", async () => {
     }
   }
 
+  let originalContentByBarcode = {};
+  let contentExcelFileName = "";
+  if (settings.contentExcelPath) {
+    try {
+      originalContentByBarcode = readOriginalContentByBarcodeFromExcel(settings.contentExcelPath);
+      contentExcelFileName = path.basename(settings.contentExcelPath);
+    } catch {
+      originalContentByBarcode = {};
+      contentExcelFileName = "";
+    }
+  }
+
   return {
     config: {
       folderPath: folderData.folderPath,
       folderName: folderData.folderName,
       pathPrefix: settings.pathPrefix,
       excelFileName,
-      hongmallBarcodes
+      hongmallBarcodes,
+      contentExcelFileName,
+      originalContentByBarcode
     },
     folderItems: folderData.items
   };
@@ -260,7 +276,8 @@ ipcMain.handle("settings:clearFolderPath", async () => {
   await writeSettings({
     ...settings,
     folderPath: "",
-    excelPath: ""
+    excelPath: "",
+    contentExcelPath: ""
   });
   return { ok: true };
 });
@@ -319,6 +336,36 @@ ipcMain.handle("dialog:selectExcel", async () => {
     excelPath,
     filename: path.basename(excelPath),
     hongmallBarcodes
+  };
+});
+
+ipcMain.handle("dialog:selectContentExcel", async () => {
+  const result = await dialog.showOpenDialog({
+    properties: ["openFile"],
+    filters: [
+      {
+        name: "Excel",
+        extensions: ["xlsx"]
+      }
+    ]
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { canceled: true };
+  }
+
+  const contentExcelPath = result.filePaths[0];
+  const originalContentByBarcode = readOriginalContentByBarcodeFromExcel(contentExcelPath);
+  const settings = await readSettings();
+  await writeSettings({
+    ...settings,
+    contentExcelPath
+  });
+  return {
+    canceled: false,
+    contentExcelPath,
+    filename: path.basename(contentExcelPath),
+    originalContentByBarcode
   };
 });
 

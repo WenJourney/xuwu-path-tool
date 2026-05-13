@@ -399,6 +399,18 @@ input[type="text"] {
   line-height: 1.2;
 }
 
+.preview-original-text {
+  max-width: 520px;
+  max-height: 96px;
+  margin-top: 10px;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .meta-text {
   color: var(--muted);
   font-size: 13px;

@@ -3,7 +3,11 @@ const path = require("path");
 const os = require("os");
 const sharp = require("sharp");
 const XLSX = require("xlsx");
-const { readHongmallBarcodesFromExcel } = require("../electron/excel-utils");
+const {
+  extractThirteenDigitBarcode,
+  readHongmallBarcodesFromExcel,
+  readOriginalContentByBarcodeFromExcel
+} = require("../electron/excel-utils");
 const { buildSquareCropRect, resolveSquareCropRect, shouldFlagForReview } = require("../electron/export-utils");
 
 function buildCombinedPath(prefix, relativePath) {
@@ -111,6 +115,26 @@ async function main() {
 
   if (!path.basename(hongmallImagePath).includes(hongmallBarcodes[0])) {
     throw new Error("图片文件名应能通过 barcode 匹配 Excel hongmall 标识。");
+  }
+
+  const contentWorkbook = XLSX.utils.book_new();
+  const contentWorksheet = XLSX.utils.aoa_to_sheet([
+    ["Barcode", "Original EN (CSV)"],
+    [8809983770076, "Hydrating toner pad, gentle formula"],
+    ["1234567890123", "Other product copy"]
+  ]);
+  XLSX.utils.book_append_sheet(contentWorkbook, contentWorksheet, "Sheet1");
+  const contentExcelPath = path.join(tempRoot, "content.xlsx");
+  XLSX.writeFile(contentWorkbook, contentExcelPath);
+
+  const originalContentByBarcode = readOriginalContentByBarcodeFromExcel(contentExcelPath);
+  if (originalContentByBarcode["8809983770076"] !== "Hydrating toner pad, gentle formula") {
+    throw new Error("内容 Excel 应通过 Barcode 读取 Original EN (CSV)。");
+  }
+
+  const filenameBarcode = extractThirteenDigitBarcode(path.basename(hongmallImagePath));
+  if (originalContentByBarcode[filenameBarcode] !== "Hydrating toner pad, gentle formula") {
+    throw new Error("图片文件名中的 13 位数字应能匹配内容 Excel 的 Barcode。");
   }
 
   const relativePath = ["folderA", "sub", path.basename(reviewPath)].join("/");
