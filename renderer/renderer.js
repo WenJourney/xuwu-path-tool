@@ -79,6 +79,11 @@ function buildCombinedPath() {
   return prefix ? `${prefix}/${relativePath}` : relativePath;
 }
 
+function buildCopyText({ appendPipe = false } = {}) {
+  const combinedPath = buildCombinedPath();
+  return appendPipe ? `${combinedPath}|` : combinedPath;
+}
+
 function renderPathPreview() {
   const combinedPath = buildCombinedPath();
   elements.pathPreviewText.textContent = combinedPath || "等待选择图片";
@@ -501,10 +506,9 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
       renderPreview();
     }
 
-    const combinedPath = `${buildCombinedPath()}${appendPipe ? "|" : ""}`;
-    await window.desktopAPI.copyText(combinedPath);
+    await window.desktopAPI.copyText(buildCopyText({ appendPipe }));
     setStatus("");
-    showToast("路径已复制");
+    showToast(appendPipe ? "副图路径已复制" : "路径已复制");
   } catch (error) {
     setStatus(error.message || "获取路径失败。", true);
   } finally {

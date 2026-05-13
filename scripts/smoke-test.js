@@ -11,6 +11,11 @@ function buildCombinedPath(prefix, relativePath) {
   return cleanPrefix ? `${cleanPrefix}/${relativePath}` : relativePath;
 }
 
+function buildCopyText(prefix, relativePath, appendPipe = false) {
+  const combinedPath = buildCombinedPath(prefix, relativePath);
+  return appendPipe ? `${combinedPath}|` : combinedPath;
+}
+
 async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   const metadata = await sharp(sourcePath).metadata();
   const extension = path.extname(sourcePath).toLowerCase();
@@ -108,6 +113,11 @@ async function main() {
   const combinedPath = buildCombinedPath("products", relativePath);
   if (combinedPath !== `products/${relativePath}`) {
     throw new Error("路径组合结果不符合预期。");
+  }
+
+  const subImagePath = buildCopyText("products", relativePath, true);
+  if (subImagePath !== `products/${relativePath}|`) {
+    throw new Error("副图路径应在普通复制路径末尾追加 |。");
   }
 
   const trimmedCombinedPath = buildCombinedPath("/products/", relativePath);
