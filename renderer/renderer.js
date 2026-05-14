@@ -270,6 +270,17 @@ function toggleItemSelection(itemId, checked) {
   updateLibrarySelection();
 }
 
+function clearSelectedItems() {
+  if (state.selectedOrder.length === 0) {
+    return;
+  }
+
+  state.selectedOrder = [];
+  renderSelectionSummary();
+  updateActionState();
+  updateLibrarySelection();
+}
+
 function filterLibrary(query, { preserveScroll = false } = {}) {
   const normalized = query.trim().toLowerCase();
   state.filteredItems = state.folderItems.filter((item) => {
@@ -613,6 +624,7 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
       }
 
       await window.desktopAPI.copyText(buildBatchCopyText());
+      clearSelectedItems();
       setStatus("");
       showToast(`已复制 ${selectedItems.length} 张图片路径`);
       return;
@@ -633,6 +645,7 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
     }
 
     await window.desktopAPI.copyText(buildCopyText({ appendPipe }));
+    clearSelectedItems();
     setStatus("");
     showToast(appendPipe ? "副图路径已复制" : "路径已复制");
   } catch (error) {
