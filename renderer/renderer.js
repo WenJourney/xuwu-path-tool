@@ -282,6 +282,33 @@ function clearSelectedItems() {
   updateLibrarySelection();
 }
 
+function updateItemAfterFileChange(item, dimensions) {
+  const cacheKey = String(Date.now());
+  item.width = dimensions.width;
+  item.height = dimensions.height;
+  item.cacheKey = cacheKey;
+
+  const itemIndex = state.folderItems.findIndex((folderItem) => folderItem.id === item.id);
+  if (itemIndex !== -1) {
+    state.folderItems[itemIndex] = {
+      ...state.folderItems[itemIndex],
+      width: dimensions.width,
+      height: dimensions.height,
+      cacheKey
+    };
+  }
+
+  if (state.selectedItem?.id === item.id) {
+    state.selectedItem.width = dimensions.width;
+    state.selectedItem.height = dimensions.height;
+    state.selectedItem.cacheKey = cacheKey;
+    state.selectedDimensions = {
+      width: dimensions.width,
+      height: dimensions.height
+    };
+  }
+}
+
 function filterLibrary(query, { preserveScroll = false } = {}) {
   const normalized = query.trim().toLowerCase();
   state.filteredItems = state.folderItems.filter((item) => {
@@ -628,6 +655,7 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
         }
       }
 
+      await prepareImagesForExport(getSelectedItems());
       const selectedCopyText =
         appendPipe && selectedItems.length === 1 ? `${buildPathForItem(selectedItems[0])}|` : buildBatchCopyText();
       await window.desktopAPI.copyText(selectedCopyText);
@@ -649,6 +677,8 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
       }
 
       await cropSelectedImage();
+    } else {
+      await prepareImageForExport(state.selectedItem);
     }
 
     await window.desktopAPI.copyText(buildCopyText({ appendPipe }));
@@ -662,6 +692,32 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
   }
 }
 
+async function prepareImageForExport(item) {
+  if (!item) {
+    return;
+  }
+
+  const result = await window.desktopAPI.replaceTransparentBackground({
+    sourcePath: item.assetPath
+  });
+
+  if (!result.changed) {
+    return;
+  }
+
+  updateItemAfterFileChange(item, result);
+  filterLibrary(elements.searchInput.value, { preserveScroll: true });
+  if (state.selectedItem?.id === item.id) {
+    renderPreview();
+  }
+}
+
+async function prepareImagesForExport(items) {
+  for (const item of items) {
+    await prepareImageForExport(item);
+  }
+}
+
 async function cropSelectedImage() {
   elements.copyPathButton.disabled = true;
   elements.copySubPathButton.disabled = true;
@@ -669,21 +725,8 @@ async function cropSelectedImage() {
     sourcePath: state.selectedItem.assetPath,
     cropRect: getSquareCropRect()
   });
-  const cacheKey = String(Date.now());
-  state.selectedDimensions = updatedDimensions;
   state.cropAdjusted = false;
-  state.selectedItem.width = updatedDimensions.width;
-  state.selectedItem.height = updatedDimensions.height;
-  state.selectedItem.cacheKey = cacheKey;
-  const itemIndex = state.folderItems.findIndex((item) => item.id === state.selectedItem.id);
-  if (itemIndex !== -1) {
-    state.folderItems[itemIndex] = {
-      ...state.folderItems[itemIndex],
-      width: updatedDimensions.width,
-      height: updatedDimensions.height,
-      cacheKey
-    };
-  }
+  updateItemAfterFileChange(state.selectedItem, updatedDimensions);
   filterLibrary(elements.searchInput.value, { preserveScroll: true });
   renderPreview();
 }

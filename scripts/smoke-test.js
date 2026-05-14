@@ -48,6 +48,40 @@ async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   await fs.rename(tempPath, sourcePath);
 }
 
+async function replaceTransparentBackgroundWithWhite(sourcePath) {
+  const firstPixel = await sharp(sourcePath)
+    .ensureAlpha()
+    .extract({
+      left: 0,
+      top: 0,
+      width: 1,
+      height: 1
+    })
+    .raw()
+    .toBuffer();
+
+  if (firstPixel.length < 4 || firstPixel[3] === 255) {
+    return false;
+  }
+
+  const extension = path.extname(sourcePath).toLowerCase();
+  const tempPath = path.join(path.dirname(sourcePath), `.${path.basename(sourcePath)}.transparent.tmp${extension}`);
+  const pipeline = sharp(sourcePath).flatten({
+    background: "#ffffff"
+  });
+
+  if (extension === ".png") {
+    await pipeline.png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }).toFile(tempPath);
+  } else if (extension === ".webp") {
+    await pipeline.webp({ quality: 95, lossless: false, smartSubsample: true }).toFile(tempPath);
+  } else {
+    await pipeline.jpeg({ quality: 95, mozjpeg: true, chromaSubsampling: "4:4:4" }).toFile(tempPath);
+  }
+
+  await fs.rename(tempPath, sourcePath);
+  return true;
+}
+
 async function main() {
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "xuwu-path-tool-"));
   const folderPath = path.join(tempRoot, "folderA");
@@ -168,6 +202,47 @@ async function main() {
   const updatedMeta = await sharp(reviewPath).metadata();
   if (updatedMeta.width !== 800 || updatedMeta.height !== 800 || updatedMeta.format !== "jpeg") {
     throw new Error("非正方形图片应按原图短边裁剪覆盖，不能拉伸或放大。");
+  }
+
+  const transparentPath = path.join(folderPath, "transparent_product.png");
+  await sharp({
+    create: {
+      width: 12,
+      height: 12,
+      channels: 4,
+      background: {
+        r: 0,
+        g: 0,
+        b: 0,
+        alpha: 0
+      }
+    }
+  })
+    .png()
+    .toFile(transparentPath);
+
+  const changed = await replaceTransparentBackgroundWithWhite(transparentPath);
+  if (!changed) {
+    throw new Error("左上角透明的图片导出前应被白底覆盖。");
+  }
+
+  const flattenedFirstPixel = await sharp(transparentPath)
+    .ensureAlpha()
+    .extract({
+      left: 0,
+      top: 0,
+      width: 1,
+      height: 1
+    })
+    .raw()
+    .toBuffer();
+  if (
+    flattenedFirstPixel[0] !== 255 ||
+    flattenedFirstPixel[1] !== 255 ||
+    flattenedFirstPixel[2] !== 255 ||
+    flattenedFirstPixel[3] !== 255
+  ) {
+    throw new Error("透明背景应被填充成不透明白色。");
   }
 
   console.log("Smoke tests passed for folder path workflow.");

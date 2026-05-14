@@ -191,6 +191,9 @@ async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   );
 
   const pipeline = sharp(sourcePath)
+    .flatten({
+      background: "#ffffff"
+    })
     .extract({
       left: squareCropRect.left,
       top: squareCropRect.top,
@@ -204,6 +207,54 @@ async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   return {
     width: squareCropRect.width,
     height: squareCropRect.height
+  };
+}
+
+async function hasTransparentFirstPixel(sourcePath) {
+  const firstPixel = await sharp(sourcePath)
+    .ensureAlpha()
+    .extract({
+      left: 0,
+      top: 0,
+      width: 1,
+      height: 1
+    })
+    .raw()
+    .toBuffer();
+
+  return firstPixel.length >= 4 && firstPixel[3] < 255;
+}
+
+async function replaceTransparentBackgroundWithWhite(sourcePath) {
+  const metadata = await sharp(sourcePath).metadata();
+  if (!metadata.width || !metadata.height) {
+    throw new Error("无法读取原图尺寸。");
+  }
+
+  if (!(await hasTransparentFirstPixel(sourcePath))) {
+    return {
+      width: metadata.width,
+      height: metadata.height,
+      changed: false
+    };
+  }
+
+  const extension = path.extname(sourcePath).toLowerCase();
+  const tempPath = path.join(
+    path.dirname(sourcePath),
+    `.${path.basename(sourcePath)}.${Date.now()}.tmp${extension || ".jpg"}`
+  );
+  const pipeline = sharp(sourcePath).flatten({
+    background: "#ffffff"
+  });
+
+  await getSharpWriter(pipeline, extension).toFile(tempPath);
+  await fs.rename(tempPath, sourcePath);
+
+  return {
+    width: metadata.width,
+    height: metadata.height,
+    changed: true
   };
 }
 
@@ -391,6 +442,11 @@ ipcMain.handle("image:probe", async (_event, assetPath) => {
 ipcMain.handle("image:replaceWithCrop", async (_event, payload) => {
   const { sourcePath, cropRect } = payload;
   return replaceImageWithSquareCrop(sourcePath, cropRect);
+});
+
+ipcMain.handle("image:replaceTransparentBackground", async (_event, payload) => {
+  const { sourcePath } = payload;
+  return replaceTransparentBackgroundWithWhite(sourcePath);
 });
 
 app.whenReady().then(() => {
