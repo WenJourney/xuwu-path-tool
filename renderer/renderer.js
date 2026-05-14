@@ -39,6 +39,7 @@ const elements = {
   selectedFolderInput: document.getElementById("selectedFolderInput"),
   pathPreviewText: document.getElementById("pathPreviewText"),
   clearFolderButton: document.getElementById("clearFolderButton"),
+  clearSelectionButton: document.getElementById("clearSelectionButton"),
   copyPathButton: document.getElementById("copyPathButton"),
   copySubPathButton: document.getElementById("copySubPathButton"),
   statusMessage: document.getElementById("statusMessage"),
@@ -530,6 +531,10 @@ elements.searchInput.addEventListener("input", (event) => {
 elements.selectFolderButton.addEventListener("click", selectImageFolder);
 elements.importExcelButton.addEventListener("click", importExcel);
 elements.importContentExcelButton.addEventListener("click", importContentExcel);
+elements.clearSelectionButton.addEventListener("click", () => {
+  clearSelectedItems();
+  setStatus("");
+});
 elements.clearFolderButton.addEventListener("click", async () => {
   await window.desktopAPI.clearFolderPath();
   state.hongmallBarcodes = [];
