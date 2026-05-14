@@ -100,7 +100,7 @@ function buildBatchCopyText() {
 }
 
 function renderPathPreview() {
-  const combinedPath = state.selectedOrder.length >= 2 ? buildBatchCopyText() : buildCombinedPath();
+  const combinedPath = state.selectedOrder.length >= 1 ? buildBatchCopyText() : buildCombinedPath();
   elements.pathPreviewText.textContent = combinedPath || "等待选择图片";
 }
 
@@ -380,7 +380,7 @@ function renderPreview() {
 
 function updateActionState() {
   const selectedCount = state.selectedOrder.length;
-  const ready = selectedCount >= 2 || Boolean(state.selectedItem && state.selectedDimensions);
+  const ready = selectedCount >= 1 || Boolean(state.selectedItem && state.selectedDimensions);
   elements.copyPathButton.disabled = !ready;
   elements.copySubPathButton.disabled = selectedCount >= 2 || !ready;
   renderPathPreview();
@@ -602,7 +602,7 @@ elements.pathPrefixInput.addEventListener("input", async (event) => {
 async function copyCurrentPath({ appendPipe = false } = {}) {
   try {
     const selectedItems = getSelectedItems();
-    if (selectedItems.length >= 2) {
+    if (selectedItems.length >= 1) {
       const itemToCrop = selectedItems.find((item) => item.width !== item.height);
       if (itemToCrop) {
         const selectionNumber = getSelectionIndex(itemToCrop.id) + 1;
@@ -628,10 +628,12 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
         }
       }
 
-      await window.desktopAPI.copyText(buildBatchCopyText());
+      const selectedCopyText =
+        appendPipe && selectedItems.length === 1 ? `${buildPathForItem(selectedItems[0])}|` : buildBatchCopyText();
+      await window.desktopAPI.copyText(selectedCopyText);
       clearSelectedItems();
       setStatus("");
-      showToast(`已复制 ${selectedItems.length} 张图片路径`);
+      showToast(appendPipe && selectedItems.length === 1 ? "副图路径已复制" : `已复制 ${selectedItems.length} 张图片路径`);
       return;
     }
 
