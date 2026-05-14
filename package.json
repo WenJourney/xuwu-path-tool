@@ -27,11 +27,16 @@
     }
   },
   "dependencies": {
-    "sharp": "^0.34.2",
+    "sharp": "^0.34.5",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "electron": "^35.1.4",
     "electron-builder": "^26.0.12"
+  },
+  "optionalDependencies": {
+    "@img/sharp-darwin-arm64": "^0.34.5",
+    "@img/sharp-libvips-darwin-arm64": "^1.2.4",
+    "@img/sharp-win32-x64": "^0.34.5"
   }
 }
