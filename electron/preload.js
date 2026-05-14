@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("desktopAPI", {
   setPathPrefix: (pathPrefix) => ipcRenderer.invoke("settings:setPathPrefix", pathPrefix),
   clearFolderPath: () => ipcRenderer.invoke("settings:clearFolderPath"),
   probeImage: (assetPath) => ipcRenderer.invoke("image:probe", assetPath),
+  hasTransparentFirstPixel: (assetPath) => ipcRenderer.invoke("image:hasTransparentFirstPixel", assetPath),
   replaceWithCrop: (payload) => ipcRenderer.invoke("image:replaceWithCrop", payload),
   replaceTransparentBackground: (payload) => ipcRenderer.invoke("image:replaceTransparentBackground", payload)
 });

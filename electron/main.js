@@ -439,6 +439,10 @@ ipcMain.handle("image:probe", async (_event, assetPath) => {
   };
 });
 
+ipcMain.handle("image:hasTransparentFirstPixel", async (_event, assetPath) => {
+  return hasTransparentFirstPixel(assetPath);
+});
+
 ipcMain.handle("image:replaceWithCrop", async (_event, payload) => {
   const { sourcePath, cropRect } = payload;
   return replaceImageWithSquareCrop(sourcePath, cropRect);

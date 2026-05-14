@@ -489,6 +489,10 @@ input[type="text"] {
   box-shadow: inset 0 0 0 1px rgba(84, 58, 28, 0.08);
 }
 
+.crop-viewport.white-background-preview {
+  background: #ffffff;
+}
+
 .crop-viewport.crop-required {
   box-shadow: inset 0 0 0 3px #c54b00, 0 0 0 3px rgba(197, 75, 0, 0.14);
 }
@@ -503,6 +507,10 @@ input[type="text"] {
 
 .crop-control-panel {
   margin-top: 0;
+}
+
+.white-preview-button {
+  align-self: flex-start;
 }
 
 input[type="range"] {
@@ -609,8 +617,8 @@ input[type="range"] {
 }
 
 .preview-panel .editor-section {
-  display: grid;
-  grid-template-rows: 1fr auto;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   flex: 1;
   min-height: 0;
@@ -621,6 +629,7 @@ input[type="range"] {
 }
 
 .preview-panel .preview-frame {
+  flex: 1;
   flex-shrink: 0;
 }
 

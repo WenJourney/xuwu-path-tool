@@ -13,7 +13,9 @@ const state = {
   contentExcelFileName: "",
   cropAxis: "none",
   cropOffset: 0,
-  cropAdjusted: false
+  cropAdjusted: false,
+  selectedHasTransparentFirstPixel: false,
+  whitePreviewEnabled: false
 };
 
 const elements = {
@@ -30,6 +32,7 @@ const elements = {
   emptyState: document.getElementById("emptyState"),
   editorSection: document.getElementById("editorSection"),
   warningBanner: document.getElementById("warningBanner"),
+  whitePreviewButton: document.getElementById("whitePreviewButton"),
   previewImage: document.getElementById("previewImage"),
   cropViewport: document.getElementById("cropViewport"),
   cropControlPanel: document.getElementById("cropControlPanel"),
@@ -179,6 +182,15 @@ function renderPreviewOriginalContent() {
 function renderPreviewHeaderInfo() {
   renderPreviewBadges();
   renderPreviewOriginalContent();
+}
+
+function renderWhitePreviewState() {
+  elements.whitePreviewButton.classList.toggle("hidden", !state.selectedHasTransparentFirstPixel);
+  elements.whitePreviewButton.textContent = state.whitePreviewEnabled ? "关闭白底预览" : "预览白底图效果";
+  elements.cropViewport.classList.toggle(
+    "white-background-preview",
+    state.selectedHasTransparentFirstPixel && state.whitePreviewEnabled
+  );
 }
 
 function renderLibraryList({ preserveScroll = false } = {}) {
@@ -432,6 +444,8 @@ function setFolderData(folderPath, folderName, items) {
   state.selectedOrder = [];
   state.cropOffset = 50;
   state.cropAdjusted = false;
+  state.selectedHasTransparentFirstPixel = false;
+  state.whitePreviewEnabled = false;
 
   elements.selectedFolderInput.value = state.selectedFolderName || state.selectedFolderPath;
   elements.imageMeta.textContent = state.selectedFolderPath
@@ -443,6 +457,7 @@ function setFolderData(folderPath, folderName, items) {
   elements.previewBadgeRow.innerHTML = "";
   elements.previewOriginalText.classList.add("hidden");
   elements.previewOriginalText.textContent = "";
+  renderWhitePreviewState();
   elements.searchInput.value = "";
   renderLibraryList();
   renderSelectionSummary();
@@ -455,10 +470,14 @@ async function selectItem(item) {
     state.selectedItem = item;
     state.cropOffset = 50;
     state.cropAdjusted = false;
+    state.selectedHasTransparentFirstPixel = false;
+    state.whitePreviewEnabled = false;
     state.selectedDimensions = await window.desktopAPI.probeImage(item.assetPath);
+    state.selectedHasTransparentFirstPixel = await window.desktopAPI.hasTransparentFirstPixel(item.assetPath);
 
     elements.imageMeta.textContent = `${item.relativePath} / ${state.selectedDimensions.width} × ${state.selectedDimensions.height}`;
     renderPreviewHeaderInfo();
+    renderWhitePreviewState();
     elements.emptyState.classList.add("hidden");
     elements.editorSection.classList.remove("hidden");
     elements.cropSlider.value = "50";
@@ -705,9 +724,14 @@ async function prepareImageForExport(item) {
     return;
   }
 
+  if (state.selectedItem?.id === item.id) {
+    state.selectedHasTransparentFirstPixel = false;
+    state.whitePreviewEnabled = false;
+  }
   updateItemAfterFileChange(item, result);
   filterLibrary(elements.searchInput.value, { preserveScroll: true });
   if (state.selectedItem?.id === item.id) {
+    renderWhitePreviewState();
     renderPreview();
   }
 }
@@ -726,8 +750,11 @@ async function cropSelectedImage() {
     cropRect: getSquareCropRect()
   });
   state.cropAdjusted = false;
+  state.selectedHasTransparentFirstPixel = false;
+  state.whitePreviewEnabled = false;
   updateItemAfterFileChange(state.selectedItem, updatedDimensions);
   filterLibrary(elements.searchInput.value, { preserveScroll: true });
+  renderWhitePreviewState();
   renderPreview();
 }
 
@@ -737,6 +764,15 @@ elements.copyPathButton.addEventListener("click", () => {
 
 elements.copySubPathButton.addEventListener("click", () => {
   copyCurrentPath({ appendPipe: true });
+});
+
+elements.whitePreviewButton.addEventListener("click", () => {
+  if (!state.selectedHasTransparentFirstPixel) {
+    return;
+  }
+
+  state.whitePreviewEnabled = !state.whitePreviewEnabled;
+  renderWhitePreviewState();
 });
 
 bootstrap();
