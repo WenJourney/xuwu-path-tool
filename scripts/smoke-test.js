@@ -5,7 +5,6 @@ const sharp = require("sharp");
 const XLSX = require("xlsx");
 const {
   extractThirteenDigitBarcode,
-  readHongmallBarcodesFromExcel,
   readOriginalContentByBarcodeFromExcel
 } = require("../electron/excel-utils");
 const { buildSquareCropRect, resolveSquareCropRect } = require("../electron/export-utils");
@@ -90,7 +89,7 @@ async function main() {
 
   const squarePath = path.join(folderPath, "product_alpha_false_01_main.jpg");
   const reviewPath = path.join(nestedPath, "product_beta_true_02_main.jpg");
-  const hongmallImagePath = path.join(folderPath, "8809983770076_product_false_03_main.jpg");
+  const barcodeImagePath = path.join(folderPath, "8809983770076_product_false_03_main.jpg");
   await sharp({
     create: {
       width: 800,
@@ -122,26 +121,7 @@ async function main() {
     }
   })
     .jpeg()
-    .toFile(hongmallImagePath);
-
-  const workbook = XLSX.utils.book_new();
-  const worksheet = XLSX.utils.aoa_to_sheet([
-    ["barcode", "sources"],
-    [8809983770076, "Amazon, HongMall"],
-    ["1234567890123", "other"]
-  ]);
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
-  const excelPath = path.join(tempRoot, "source.xlsx");
-  XLSX.writeFile(workbook, excelPath);
-
-  const hongmallBarcodes = readHongmallBarcodesFromExcel(excelPath);
-  if (!hongmallBarcodes.includes("8809983770076")) {
-    throw new Error("Excel 中 sources 包含 hongmall 时应提取对应 barcode。");
-  }
-
-  if (!path.basename(hongmallImagePath).includes(hongmallBarcodes[0])) {
-    throw new Error("图片文件名应能通过 barcode 匹配 Excel hongmall 标识。");
-  }
+    .toFile(barcodeImagePath);
 
   const contentWorkbook = XLSX.utils.book_new();
   const contentWorksheet = XLSX.utils.aoa_to_sheet([
@@ -158,7 +138,7 @@ async function main() {
     throw new Error("内容 Excel 应通过 Barcode 读取 Original EN (CSV)。");
   }
 
-  const filenameBarcode = extractThirteenDigitBarcode(path.basename(hongmallImagePath));
+  const filenameBarcode = extractThirteenDigitBarcode(path.basename(barcodeImagePath));
   if (originalContentByBarcode[filenameBarcode] !== "Hydrating toner pad, gentle formula") {
     throw new Error("图片文件名中的 13 位数字应能匹配内容 Excel 的 Barcode。");
   }

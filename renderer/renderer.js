@@ -7,8 +7,6 @@ const state = {
   selectedFolderPath: "",
   selectedFolderName: "",
   pathPrefix: "",
-  hongmallBarcodes: [],
-  excelFileName: "",
   originalContentByBarcode: {},
   contentExcelFileName: "",
   cropAxis: "none",
@@ -23,10 +21,8 @@ const elements = {
   selectionSummary: document.getElementById("selectionSummary"),
   libraryList: document.getElementById("libraryList"),
   selectFolderButton: document.getElementById("selectFolderButton"),
-  importExcelButton: document.getElementById("importExcelButton"),
   importContentExcelButton: document.getElementById("importContentExcelButton"),
   previewPanel: document.getElementById("previewPanel"),
-  previewBadgeRow: document.getElementById("previewBadgeRow"),
   previewOriginalText: document.getElementById("previewOriginalText"),
   imageMeta: document.getElementById("imageMeta"),
   emptyState: document.getElementById("emptyState"),
@@ -133,11 +129,6 @@ function renderSelectionSummary() {
   elements.selectionSummary.textContent = `已选 ${state.selectedOrder.length} 个`;
 }
 
-function itemMatchesHongmallBarcode(item) {
-  const filename = String(item.filename || "").toLowerCase();
-  return state.hongmallBarcodes.some((barcode) => barcode && filename.includes(String(barcode).toLowerCase()));
-}
-
 function extractBarcodeFromFilename(filename) {
   const match = String(filename || "").match(/\d{13}/);
   return match ? match[0] : "";
@@ -148,38 +139,6 @@ function getOriginalContentForItem(item) {
   return barcode ? state.originalContentByBarcode[barcode] || "" : "";
 }
 
-function applyHongmallMatches() {
-  state.folderItems = state.folderItems.map((item) => ({
-    ...item,
-    isHongmall: itemMatchesHongmallBarcode(item)
-  }));
-  state.filteredItems = state.filteredItems.map((item) => ({
-    ...item,
-    isHongmall: itemMatchesHongmallBarcode(item)
-  }));
-
-  if (state.selectedItem) {
-    state.selectedItem = {
-      ...state.selectedItem,
-      isHongmall: itemMatchesHongmallBarcode(state.selectedItem)
-    };
-  }
-}
-
-function buildBadgeHtml(item, className) {
-  const badges = [];
-  if (item?.isHongmall) {
-    badges.push(`<span class="${className}">hongmall</span>`);
-  }
-  return badges.join("");
-}
-
-function renderPreviewBadges() {
-  const badgeHtml = buildBadgeHtml(state.selectedItem, "preview-badge");
-  elements.previewBadgeRow.innerHTML = badgeHtml;
-  elements.previewBadgeRow.classList.toggle("hidden", !badgeHtml);
-}
-
 function renderPreviewOriginalContent() {
   const originalContent = getOriginalContentForItem(state.selectedItem);
   elements.previewOriginalText.textContent = originalContent;
@@ -187,7 +146,6 @@ function renderPreviewOriginalContent() {
 }
 
 function renderPreviewHeaderInfo() {
-  renderPreviewBadges();
   renderPreviewOriginalContent();
 }
 
@@ -228,8 +186,6 @@ function renderLibraryList({ preserveScroll = false } = {}) {
     const isChecked = selectionIndex !== -1;
     card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}${isChecked ? " checked" : ""}`;
 
-    const badgeHtml = buildBadgeHtml(item, "review-badge");
-    const flag = badgeHtml ? `<div class="thumbnail-badge-row">${badgeHtml}</div>` : "";
     card.innerHTML = `
       <label class="thumbnail-check" aria-label="选择图片">
         <input type="checkbox" ${isChecked ? "checked" : ""} />
@@ -239,7 +195,6 @@ function renderLibraryList({ preserveScroll = false } = {}) {
       <div>
         <strong>${item.filename}</strong>
         <span class="muted">${item.width} × ${item.height}</span>
-        ${flag}
       </div>
     `;
     const checkbox = card.querySelector('input[type="checkbox"]');
@@ -444,7 +399,6 @@ function setFolderData(folderPath, folderName, items) {
   state.selectedFolderPath = folderPath || "";
   state.selectedFolderName = folderName || "";
   state.folderItems = items.map(mapFolderItem);
-  applyHongmallMatches();
   state.filteredItems = [...state.folderItems];
   state.selectedItem = null;
   state.selectedDimensions = null;
@@ -460,8 +414,6 @@ function setFolderData(folderPath, folderName, items) {
     : "未选择图片";
   elements.emptyState.classList.remove("hidden");
   elements.editorSection.classList.add("hidden");
-  elements.previewBadgeRow.classList.add("hidden");
-  elements.previewBadgeRow.innerHTML = "";
   elements.previewOriginalText.classList.add("hidden");
   elements.previewOriginalText.textContent = "";
   renderWhitePreviewState();
@@ -500,8 +452,6 @@ async function bootstrap() {
   try {
     const data = await window.desktopAPI.bootstrap();
     state.pathPrefix = data.config.pathPrefix || "";
-    state.hongmallBarcodes = data.config.hongmallBarcodes || [];
-    state.excelFileName = data.config.excelFileName || "";
     state.originalContentByBarcode = data.config.originalContentByBarcode || {};
     state.contentExcelFileName = data.config.contentExcelFileName || "";
     elements.pathPrefixInput.value = state.pathPrefix;
@@ -537,27 +487,6 @@ async function scanFolderPath(folderPath) {
   }
 }
 
-async function importExcel() {
-  try {
-    setStatus("正在读取 Excel...");
-    const result = await window.desktopAPI.selectExcel();
-    if (result.canceled) {
-      setStatus("");
-      return;
-    }
-
-    state.hongmallBarcodes = result.hongmallBarcodes || [];
-    state.excelFileName = result.filename || "";
-    applyHongmallMatches();
-    filterLibrary(elements.searchInput.value, { preserveScroll: true });
-    renderPreviewBadges();
-    updateLibrarySelection();
-    setStatus(`已导入 ${state.excelFileName}，匹配 ${state.hongmallBarcodes.length} 个 hongmall barcode。`);
-  } catch (error) {
-    setStatus(error.message || "读取 Excel 失败。", true);
-  }
-}
-
 async function importContentExcel() {
   try {
     setStatus("正在读取内容 Excel...");
@@ -582,7 +511,6 @@ elements.searchInput.addEventListener("input", (event) => {
 });
 
 elements.selectFolderButton.addEventListener("click", selectImageFolder);
-elements.importExcelButton.addEventListener("click", importExcel);
 elements.importContentExcelButton.addEventListener("click", importContentExcel);
 elements.clearSelectionButton.addEventListener("click", () => {
   clearSelectedItems();
@@ -590,8 +518,6 @@ elements.clearSelectionButton.addEventListener("click", () => {
 });
 elements.clearFolderButton.addEventListener("click", async () => {
   await window.desktopAPI.clearFolderPath();
-  state.hongmallBarcodes = [];
-  state.excelFileName = "";
   state.originalContentByBarcode = {};
   state.contentExcelFileName = "";
   setFolderData("", "", []);
