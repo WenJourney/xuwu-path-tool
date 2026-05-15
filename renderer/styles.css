@@ -379,6 +379,11 @@ input[type="text"] {
   gap: 16px;
   align-items: flex-start;
   margin-bottom: 16px;
+  min-width: 0;
+}
+
+.section-header > div {
+  min-width: 0;
 }
 
 .preview-tag-row {
@@ -412,10 +417,13 @@ input[type="text"] {
 }
 
 .meta-text {
+  flex: 0 1 300px;
+  min-width: 0;
   color: var(--muted);
   font-size: 13px;
   max-width: 300px;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+  word-break: break-all;
   text-align: right;
 }
 
