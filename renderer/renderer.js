@@ -79,6 +79,11 @@ function getReadableErrorMessage(error, fallback) {
     .replace(/^Error invoking remote method '[^']+':\s*/i, "");
 }
 
+function isMissingImageError(error) {
+  const message = String(error?.message || "");
+  return message.includes("图片文件不存在") || message.includes("Input file is missing") || message.includes("ENOENT");
+}
+
 function sanitizePrefixInput(value) {
   return String(value || "").trim().replace(/^\/+|\/+$/g, "");
 }
@@ -482,6 +487,18 @@ async function selectItem(item) {
     updateActionState();
     updateLibrarySelection();
   } catch (error) {
+    if (isMissingImageError(error) && state.selectedFolderPath) {
+      const missingName = item?.filename || "当前图片";
+      const query = elements.searchInput.value;
+      setStatus(`找不到 ${missingName}，正在刷新当前文件夹...`, true);
+      const result = await window.desktopAPI.scanFolderPath(state.selectedFolderPath);
+      setFolderData(result.folderPath, result.folderName, result.items || []);
+      elements.searchInput.value = query;
+      filterLibrary(query);
+      setStatus(`已刷新当前文件夹，${missingName} 可能已被移动、删除或重命名。`, true);
+      return;
+    }
+
     setStatus(getReadableErrorMessage(error, "读取图片失败。"), true);
   }
 }
