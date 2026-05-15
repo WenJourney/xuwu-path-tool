@@ -386,11 +386,19 @@ input[type="text"] {
   min-width: 0;
 }
 
+.preview-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 44px;
+}
+
 .preview-tag-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 44px;
+  align-items: center;
 }
 
 .preview-filename-tag {
@@ -518,7 +526,11 @@ input[type="text"] {
 }
 
 .white-preview-button {
-  align-self: flex-start;
+  padding: 7px 14px;
+  border-radius: 4px;
+  align-self: auto;
+  font-size: 18px;
+  line-height: 1.2;
 }
 
 input[type="range"] {
