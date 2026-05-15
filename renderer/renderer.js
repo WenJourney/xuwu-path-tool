@@ -23,6 +23,7 @@ const elements = {
   selectFolderButton: document.getElementById("selectFolderButton"),
   importContentExcelButton: document.getElementById("importContentExcelButton"),
   previewPanel: document.getElementById("previewPanel"),
+  previewFilenameTagRow: document.getElementById("previewFilenameTagRow"),
   previewOriginalText: document.getElementById("previewOriginalText"),
   imageMeta: document.getElementById("imageMeta"),
   emptyState: document.getElementById("emptyState"),
@@ -139,6 +140,35 @@ function getOriginalContentForItem(item) {
   return barcode ? state.originalContentByBarcode[barcode] || "" : "";
 }
 
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getFilenameTag(filename) {
+  const baseName = String(filename || "").replace(/\.[^.]+$/, "");
+  const lastUnderscoreIndex = baseName.lastIndexOf("_");
+  if (lastUnderscoreIndex <= 0) {
+    return "";
+  }
+
+  const beforeLastUnderscore = baseName.slice(0, lastUnderscoreIndex);
+  const previousUnderscoreIndex = beforeLastUnderscore.lastIndexOf("_");
+  return beforeLastUnderscore.slice(previousUnderscoreIndex + 1).trim();
+}
+
+function renderPreviewFilenameTag() {
+  const filenameTag = getFilenameTag(state.selectedItem?.filename);
+  elements.previewFilenameTagRow.innerHTML = filenameTag
+    ? `<span class="preview-filename-tag">${escapeHtml(filenameTag)}</span>`
+    : "";
+  elements.previewFilenameTagRow.classList.toggle("hidden", !filenameTag);
+}
+
 function renderPreviewOriginalContent() {
   const originalContent = getOriginalContentForItem(state.selectedItem);
   elements.previewOriginalText.textContent = originalContent;
@@ -146,6 +176,7 @@ function renderPreviewOriginalContent() {
 }
 
 function renderPreviewHeaderInfo() {
+  renderPreviewFilenameTag();
   renderPreviewOriginalContent();
 }
 
@@ -185,6 +216,10 @@ function renderLibraryList({ preserveScroll = false } = {}) {
     const selectionIndex = getSelectionIndex(item.id);
     const isChecked = selectionIndex !== -1;
     card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}${isChecked ? " checked" : ""}`;
+    const filenameTag = getFilenameTag(item.filename);
+    const filenameTagHtml = filenameTag
+      ? `<div class="thumbnail-tag-row"><span class="thumbnail-filename-tag">${escapeHtml(filenameTag)}</span></div>`
+      : "";
 
     card.innerHTML = `
       <label class="thumbnail-check" aria-label="选择图片">
@@ -195,6 +230,7 @@ function renderLibraryList({ preserveScroll = false } = {}) {
       <div>
         <strong>${item.filename}</strong>
         <span class="muted">${item.width} × ${item.height}</span>
+        ${filenameTagHtml}
       </div>
     `;
     const checkbox = card.querySelector('input[type="checkbox"]');
@@ -414,6 +450,8 @@ function setFolderData(folderPath, folderName, items) {
     : "未选择图片";
   elements.emptyState.classList.remove("hidden");
   elements.editorSection.classList.add("hidden");
+  elements.previewFilenameTagRow.classList.add("hidden");
+  elements.previewFilenameTagRow.innerHTML = "";
   elements.previewOriginalText.classList.add("hidden");
   elements.previewOriginalText.textContent = "";
   renderWhitePreviewState();
