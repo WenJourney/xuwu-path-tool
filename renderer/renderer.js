@@ -75,6 +75,13 @@ function showToast(message) {
   }, 2200);
 }
 
+function getReadableErrorMessage(error, fallback) {
+  const message = String(error?.message || fallback || "操作失败。");
+  return message
+    .replace(/^Error invoking remote method '[^']+': Error:\s*/i, "")
+    .replace(/^Error invoking remote method '[^']+':\s*/i, "");
+}
+
 function sanitizePrefixInput(value) {
   return String(value || "").trim().replace(/^\/+|\/+$/g, "");
 }
@@ -485,7 +492,7 @@ async function selectItem(item) {
     updateActionState();
     updateLibrarySelection();
   } catch (error) {
-    setStatus(error.message || "读取图片失败。", true);
+    setStatus(getReadableErrorMessage(error, "读取图片失败。"), true);
   }
 }
 
@@ -705,7 +712,7 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
     setStatus("");
     showToast(appendPipe ? "副图路径已复制" : "路径已复制");
   } catch (error) {
-    setStatus(error.message || "获取路径失败。", true);
+    setStatus(getReadableErrorMessage(error, "获取路径失败。"), true);
   } finally {
     updateActionState();
   }

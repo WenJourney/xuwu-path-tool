@@ -177,6 +177,43 @@ function getSharpWriter(pipeline, extension) {
   });
 }
 
+function wait(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function replaceFileWithRetry(tempPath, targetPath) {
+  const retryDelays = [0, 80, 180, 360, 700];
+  let lastError = null;
+
+  for (const delay of retryDelays) {
+    if (delay > 0) {
+      await wait(delay);
+    }
+
+    try {
+      await fs.rename(tempPath, targetPath);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!["EACCES", "EPERM", "EBUSY"].includes(error.code)) {
+        throw error;
+      }
+    }
+  }
+
+  try {
+    await fs.copyFile(tempPath, targetPath);
+    await fs.unlink(tempPath);
+    return;
+  } catch (error) {
+    lastError = error;
+  }
+
+  throw new Error(`无法覆盖原图，可能图片正在被占用或文件夹没有写入权限：${lastError?.message || "未知错误"}`);
+}
+
 async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   const metadata = await sharp(sourcePath).metadata();
   if (!metadata.width || !metadata.height) {
@@ -202,7 +239,7 @@ async function replaceImageWithSquareCrop(sourcePath, cropRect) {
     });
 
   await getSharpWriter(pipeline, extension).toFile(tempPath);
-  await fs.rename(tempPath, sourcePath);
+  await replaceFileWithRetry(tempPath, sourcePath);
 
   return {
     width: squareCropRect.width,
@@ -249,7 +286,7 @@ async function replaceTransparentBackgroundWithWhite(sourcePath) {
   });
 
   await getSharpWriter(pipeline, extension).toFile(tempPath);
-  await fs.rename(tempPath, sourcePath);
+  await replaceFileWithRetry(tempPath, sourcePath);
 
   return {
     width: metadata.width,
