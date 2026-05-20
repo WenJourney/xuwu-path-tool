@@ -11,10 +11,37 @@
       <aside class="sidebar">
         <section class="panel">
           <div class="source-actions">
-            <button id="selectFolderButton" class="primary-button">选择图片文件夹</button>
-            <button id="importContentExcelButton" class="secondary-button">商品描述表</button>
-            <button id="clearFolderButton" class="secondary-button">清空</button>
-            <button id="clearSelectionButton" class="secondary-button">清空勾选</button>
+            <button id="selectFolderButton" class="primary-button icon-button" type="button" title="选择图片文件夹" aria-label="选择图片文件夹">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 6.5h6.2l2 2H21v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <path d="M3 6.5a2 2 0 0 1 2-2h3.2l2 2" />
+              </svg>
+            </button>
+            <button id="importContentExcelButton" class="secondary-button icon-button" type="button" title="商品描述表" aria-label="商品描述表">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 3.5h9l3 3v14H6z" />
+                <path d="M15 3.5v3h3" />
+                <path d="M9 10h6" />
+                <path d="M9 13h6" />
+                <path d="M9 16h4" />
+              </svg>
+            </button>
+            <button id="clearFolderButton" class="secondary-button icon-button" type="button" title="清空" aria-label="清空">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 7h14" />
+                <path d="M9 7V4.5h6V7" />
+                <path d="M7 7l1 13h8l1-13" />
+                <path d="M10 11v5" />
+                <path d="M14 11v5" />
+              </svg>
+            </button>
+            <button id="clearSelectionButton" class="secondary-button icon-button" type="button" title="清空勾选" aria-label="清空勾选">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6h12v12H6z" />
+                <path d="M9 9l6 6" />
+                <path d="M15 9l-6 6" />
+              </svg>
+            </button>
           </div>
           <label class="field">
             <span>搜索文件夹图片</span>
