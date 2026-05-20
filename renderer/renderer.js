@@ -29,6 +29,7 @@ const elements = {
   editorSection: document.getElementById("editorSection"),
   whitePreviewButton: document.getElementById("whitePreviewButton"),
   previewImage: document.getElementById("previewImage"),
+  previewFrame: document.querySelector(".preview-frame"),
   cropViewport: document.getElementById("cropViewport"),
   cropControlPanel: document.getElementById("cropControlPanel"),
   cropSlider: document.getElementById("cropSlider"),
@@ -367,13 +368,33 @@ function getSquareCropRect() {
   };
 }
 
+function getCropViewportSize() {
+  const maxSize = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue("--preview-box"));
+  const frameRect = elements.previewFrame.getBoundingClientRect();
+  const frameStyle = window.getComputedStyle(elements.previewFrame);
+  const horizontalPadding = parseFloat(frameStyle.paddingLeft) + parseFloat(frameStyle.paddingRight);
+  const verticalPadding = parseFloat(frameStyle.paddingTop) + parseFloat(frameStyle.paddingBottom);
+  const availableWidth = frameRect.width - horizontalPadding;
+  const availableHeight = frameRect.height - verticalPadding;
+  const size = Math.floor(Math.min(availableWidth, availableHeight, maxSize));
+
+  return Math.max(1, size);
+}
+
+function updateCropViewportSize() {
+  const viewportSize = getCropViewportSize();
+  elements.cropViewport.style.width = `${viewportSize}px`;
+  elements.cropViewport.style.height = `${viewportSize}px`;
+  return viewportSize;
+}
+
 function renderPreview() {
   if (!state.selectedItem || !state.selectedDimensions) {
     return;
   }
 
   const { width, height } = state.selectedDimensions;
-  const viewportSize = elements.cropViewport.clientWidth || 560;
+  const viewportSize = updateCropViewportSize();
   elements.previewImage.src = fileUrlFromPath(state.selectedItem.assetPath, state.selectedItem.cacheKey);
   elements.cropViewport.classList.toggle("crop-required", width !== height && !state.cropAdjusted);
 
@@ -755,5 +776,11 @@ elements.whitePreviewButton.addEventListener("click", () => {
   state.whitePreviewEnabled = !state.whitePreviewEnabled;
   renderWhitePreviewState();
 });
+
+const previewResizeObserver = new ResizeObserver(() => {
+  renderPreview();
+});
+
+previewResizeObserver.observe(elements.previewFrame);
 
 bootstrap();

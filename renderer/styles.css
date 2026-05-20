@@ -349,7 +349,7 @@ input[type="text"] {
 
 .preview-original-text {
   max-width: 520px;
-  max-height: 96px;
+  max-height: 64px;
   margin-top: 10px;
   overflow: auto;
   color: var(--muted);
@@ -416,6 +416,7 @@ input[type="text"] {
   margin: 0 auto;
   padding: 14px;
   min-height: 0;
+  overflow: hidden;
   border-radius: 0;
   background: #f7efe2;
 }
@@ -423,9 +424,10 @@ input[type="text"] {
 .crop-viewport {
   position: relative;
   width: min(var(--preview-box), 100%);
-  aspect-ratio: 1;
+  height: min(var(--preview-box), 100%);
   min-width: 0;
   max-width: var(--preview-box);
+  max-height: var(--preview-box);
   overflow: hidden;
   border-radius: 0;
   background: #e8dcc9;
@@ -583,8 +585,8 @@ input[type="range"] {
 }
 
 .preview-panel .preview-frame {
-  flex: 1;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .preview-panel .crop-control-panel {
