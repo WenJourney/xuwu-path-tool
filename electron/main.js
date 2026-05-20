@@ -22,12 +22,14 @@ async function readSettings() {
     return {
       folderPath: typeof parsed.folderPath === "string" ? parsed.folderPath : "",
       contentExcelPath: typeof parsed.contentExcelPath === "string" ? parsed.contentExcelPath : "",
+      outputFolderPath: typeof parsed.outputFolderPath === "string" ? parsed.outputFolderPath : "",
       pathPrefix: typeof parsed.pathPrefix === "string" ? parsed.pathPrefix : ""
     };
   } catch {
     return {
       folderPath: "",
       contentExcelPath: "",
+      outputFolderPath: "",
       pathPrefix: ""
     };
   }
@@ -59,6 +61,24 @@ function createWindow() {
 
 function toDisplayPath(filePath) {
   return filePath.split(path.sep).join("/");
+}
+
+function resolveOutputImagePath(outputFolderPath, relativePath) {
+  const parts = String(relativePath || "")
+    .split("/")
+    .filter(Boolean);
+
+  if (parts.length === 0 || parts.some((part) => part === "." || part === ".." || path.isAbsolute(part))) {
+    throw new Error("图片相对路径无效，无法保存。");
+  }
+
+  const outputRoot = path.resolve(outputFolderPath);
+  const targetPath = path.resolve(outputRoot, ...parts);
+  if (targetPath !== outputRoot && !targetPath.startsWith(`${outputRoot}${path.sep}`)) {
+    throw new Error("图片保存路径超出目标文件夹。");
+  }
+
+  return targetPath;
 }
 
 async function walkImages(rootPath, currentPath = rootPath) {
@@ -293,6 +313,36 @@ async function replaceTransparentBackgroundWithWhite(sourcePath) {
   };
 }
 
+async function copyImagesToOutputFolder(outputFolderPath, items) {
+  const stats = await fs.stat(outputFolderPath);
+  if (!stats.isDirectory()) {
+    throw new Error("请选择一个有效的导出文件夹。");
+  }
+
+  let savedCount = 0;
+  for (const item of items) {
+    const sourcePath = item?.sourcePath;
+    const relativePath = item?.relativePath;
+    if (!sourcePath || !relativePath) {
+      continue;
+    }
+
+    const targetPath = resolveOutputImagePath(outputFolderPath, relativePath);
+    if (path.resolve(sourcePath) === targetPath) {
+      continue;
+    }
+
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    await fs.copyFile(sourcePath, targetPath);
+    savedCount += 1;
+  }
+
+  return {
+    savedCount,
+    outputFolderPath
+  };
+}
+
 ipcMain.handle("app:bootstrap", async () => {
   const settings = await readSettings();
   let folderData = {
@@ -325,6 +375,7 @@ ipcMain.handle("app:bootstrap", async () => {
       folderPath: folderData.folderPath,
       folderName: folderData.folderName,
       pathPrefix: settings.pathPrefix,
+      outputFolderPath: settings.outputFolderPath,
       contentExcelFileName,
       originalContentByBarcode
     },
@@ -340,6 +391,34 @@ ipcMain.handle("settings:setPathPrefix", async (_event, pathPrefix) => {
     pathPrefix: nextPathPrefix
   });
   return { pathPrefix: nextPathPrefix };
+});
+
+ipcMain.handle("dialog:selectOutputFolder", async () => {
+  const settings = await readSettings();
+  const result = await dialog.showOpenDialog({
+    properties: ["openDirectory", "createDirectory"],
+    defaultPath: settings.outputFolderPath || settings.folderPath || undefined
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { canceled: true };
+  }
+
+  const outputFolderPath = result.filePaths[0];
+  const stats = await fs.stat(outputFolderPath);
+  if (!stats.isDirectory()) {
+    throw new Error("请选择一个导出文件夹。");
+  }
+
+  await writeSettings({
+    ...settings,
+    outputFolderPath
+  });
+
+  return {
+    canceled: false,
+    outputFolderPath
+  };
 });
 
 ipcMain.handle("settings:clearFolderPath", async () => {
@@ -441,6 +520,11 @@ ipcMain.handle("image:replaceWithCrop", async (_event, payload) => {
 ipcMain.handle("image:replaceTransparentBackground", async (_event, payload) => {
   const { sourcePath } = payload;
   return replaceTransparentBackgroundWithWhite(sourcePath);
+});
+
+ipcMain.handle("export:copyImagesToOutputFolder", async (_event, payload) => {
+  const { outputFolderPath, items } = payload;
+  return copyImagesToOutputFolder(outputFolderPath, Array.isArray(items) ? items : []);
 });
 
 app.whenReady().then(() => {

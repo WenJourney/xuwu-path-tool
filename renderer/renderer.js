@@ -6,6 +6,7 @@ const state = {
   selectedOrder: [],
   selectedFolderPath: "",
   selectedFolderName: "",
+  outputFolderPath: "",
   pathPrefix: "",
   originalContentByBarcode: {},
   contentExcelFileName: "",
@@ -36,6 +37,8 @@ const elements = {
   sliderLabel: document.getElementById("sliderLabel"),
   pathPrefixInput: document.getElementById("pathPrefixInput"),
   selectedFolderInput: document.getElementById("selectedFolderInput"),
+  outputFolderInput: document.getElementById("outputFolderInput"),
+  selectOutputFolderButton: document.getElementById("selectOutputFolderButton"),
   pathPreviewText: document.getElementById("pathPreviewText"),
   clearFolderButton: document.getElementById("clearFolderButton"),
   clearSelectionButton: document.getElementById("clearSelectionButton"),
@@ -108,6 +111,20 @@ function buildCopyText({ appendPipe = false } = {}) {
 
 function buildBatchCopyText() {
   return getSelectedItems().map(buildPathForItem).join("|");
+}
+
+function buildOutputItems(items) {
+  return items.map((item) => ({
+    sourcePath: item.assetPath,
+    relativePath: item.relativePath
+  }));
+}
+
+async function copyItemsToOutputFolder(items) {
+  return window.desktopAPI.copyImagesToOutputFolder({
+    outputFolderPath: state.outputFolderPath,
+    items: buildOutputItems(items)
+  });
 }
 
 function renderPathPreview() {
@@ -523,7 +540,9 @@ async function bootstrap() {
     state.pathPrefix = data.config.pathPrefix || "";
     state.originalContentByBarcode = data.config.originalContentByBarcode || {};
     state.contentExcelFileName = data.config.contentExcelFileName || "";
+    state.outputFolderPath = data.config.outputFolderPath || "";
     elements.pathPrefixInput.value = state.pathPrefix;
+    elements.outputFolderInput.value = state.outputFolderPath;
     setFolderData(data.config.folderPath || "", data.config.folderName || "", data.folderItems || []);
   } catch (error) {
     setStatus(error.message || "初始化失败。", true);
@@ -575,12 +594,28 @@ async function importContentExcel() {
   }
 }
 
+async function selectOutputFolder() {
+  try {
+    const result = await window.desktopAPI.selectOutputFolder();
+    if (result.canceled) {
+      return;
+    }
+
+    state.outputFolderPath = result.outputFolderPath || "";
+    elements.outputFolderInput.value = state.outputFolderPath;
+    setStatus("已设置导出文件夹。");
+  } catch (error) {
+    setStatus(error.message || "设置导出文件夹失败。", true);
+  }
+}
+
 elements.searchInput.addEventListener("input", (event) => {
   filterLibrary(event.target.value);
 });
 
 elements.selectFolderButton.addEventListener("click", selectImageFolder);
 elements.importContentExcelButton.addEventListener("click", importContentExcel);
+elements.selectOutputFolderButton.addEventListener("click", selectOutputFolder);
 elements.clearSelectionButton.addEventListener("click", () => {
   clearSelectedItems();
   setStatus("");
@@ -649,6 +684,11 @@ elements.pathPrefixInput.addEventListener("input", async (event) => {
 
 async function copyCurrentPath({ appendPipe = false } = {}) {
   try {
+    if (!state.outputFolderPath) {
+      window.alert("请先选择导出文件夹。");
+      return;
+    }
+
     const selectedItems = getSelectedItems();
     if (selectedItems.length >= 1) {
       const itemToCrop = selectedItems.find((item) => item.width !== item.height);
@@ -677,13 +717,19 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
         }
       }
 
-      await prepareImagesForExport(getSelectedItems());
+      const exportItems = getSelectedItems();
+      await prepareImagesForExport(exportItems);
+      const outputResult = await copyItemsToOutputFolder(exportItems);
       const selectedCopyText =
-        appendPipe && selectedItems.length === 1 ? `${buildPathForItem(selectedItems[0])}|` : buildBatchCopyText();
+        appendPipe && exportItems.length === 1 ? `${buildPathForItem(exportItems[0])}|` : buildBatchCopyText();
       await window.desktopAPI.copyText(selectedCopyText);
       clearSelectedItems();
       setStatus("");
-      showToast(appendPipe && selectedItems.length === 1 ? "副图路径已复制" : `已复制 ${selectedItems.length} 张图片路径`);
+      showToast(
+        appendPipe && exportItems.length === 1
+          ? "副图路径已复制，图片已导出"
+          : `已复制 ${exportItems.length} 张图片路径，导出 ${outputResult.savedCount} 张图片`
+      );
       return;
     }
 
@@ -704,10 +750,11 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
       await prepareImageForExport(state.selectedItem);
     }
 
+    await copyItemsToOutputFolder([state.selectedItem]);
     await window.desktopAPI.copyText(buildCopyText({ appendPipe }));
     clearSelectedItems();
     setStatus("");
-    showToast(appendPipe ? "副图路径已复制" : "路径已复制");
+    showToast(appendPipe ? "副图路径已复制，图片已导出" : "路径已复制，图片已导出");
   } catch (error) {
     setStatus(getReadableErrorMessage(error, "获取路径失败。"), true);
   } finally {
