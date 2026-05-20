@@ -560,6 +560,7 @@ async function bootstrap() {
     state.outputFolderPath = data.config.outputFolderPath || "";
     elements.pathPrefixInput.value = state.pathPrefix;
     elements.outputFolderInput.value = state.outputFolderPath;
+    elements.outputFolderInput.title = state.outputFolderPath;
     setFolderData(data.config.folderPath || "", data.config.folderName || "", data.folderItems || []);
   } catch (error) {
     setStatus(error.message || "初始化失败。", true);
@@ -620,6 +621,7 @@ async function selectOutputFolder() {
 
     state.outputFolderPath = result.outputFolderPath || "";
     elements.outputFolderInput.value = state.outputFolderPath;
+    elements.outputFolderInput.title = state.outputFolderPath;
     renderPathPreview();
     setStatus("已设置导出文件夹。");
   } catch (error) {
