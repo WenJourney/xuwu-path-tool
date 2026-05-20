@@ -9,7 +9,6 @@ const state = {
   pathPrefix: "",
   originalContentByBarcode: {},
   contentExcelFileName: "",
-  cropAxis: "none",
   cropOffset: 0,
   cropAdjusted: false,
   selectedHasTransparentFirstPixel: false,
@@ -28,7 +27,6 @@ const elements = {
   imageMeta: document.getElementById("imageMeta"),
   emptyState: document.getElementById("emptyState"),
   editorSection: document.getElementById("editorSection"),
-  warningBanner: document.getElementById("warningBanner"),
   whitePreviewButton: document.getElementById("whitePreviewButton"),
   previewImage: document.getElementById("previewImage"),
   cropViewport: document.getElementById("cropViewport"),
@@ -379,38 +377,39 @@ function renderPreview() {
   elements.previewImage.src = fileUrlFromPath(state.selectedItem.assetPath, state.selectedItem.cacheKey);
   elements.cropViewport.classList.toggle("crop-required", width !== height && !state.cropAdjusted);
 
-  const setPreviewImageSize = (renderedWidth, renderedHeight) => {
-    elements.previewImage.style.width = `${renderedWidth}px`;
-    elements.previewImage.style.height = `${renderedHeight}px`;
-    elements.previewImage.style.left = `${(viewportSize - renderedWidth) / 2}px`;
-    elements.previewImage.style.top = `${(viewportSize - renderedHeight) / 2}px`;
-  };
-
   if (width === height) {
-    state.cropAxis = "none";
-    elements.warningBanner.classList.add("hidden");
     elements.cropControlPanel.classList.add("inactive");
-    setPreviewImageSize(viewportSize, viewportSize);
+    elements.previewImage.style.width = `${viewportSize}px`;
+    elements.previewImage.style.height = `${viewportSize}px`;
+    elements.previewImage.style.left = "0px";
+    elements.previewImage.style.top = "0px";
     return;
   }
 
-  elements.warningBanner.classList.add("hidden");
   elements.cropControlPanel.classList.remove("inactive");
 
   if (width > height) {
-    state.cropAxis = "x";
-    const scale = viewportSize / width;
-    const renderedHeight = height * scale;
-
-    elements.sliderLabel.textContent = "左右调整裁剪位置";
-    setPreviewImageSize(viewportSize, renderedHeight);
-  } else {
-    state.cropAxis = "y";
     const scale = viewportSize / height;
     const renderedWidth = width * scale;
+    const overflow = renderedWidth - viewportSize;
+    const offsetPx = (state.cropOffset / 100) * overflow;
+
+    elements.sliderLabel.textContent = "左右调整裁剪位置";
+    elements.previewImage.style.height = `${viewportSize}px`;
+    elements.previewImage.style.width = `${renderedWidth}px`;
+    elements.previewImage.style.left = `${-offsetPx}px`;
+    elements.previewImage.style.top = "0px";
+  } else {
+    const scale = viewportSize / width;
+    const renderedHeight = height * scale;
+    const overflow = renderedHeight - viewportSize;
+    const offsetPx = (state.cropOffset / 100) * overflow;
 
     elements.sliderLabel.textContent = "上下调整裁剪位置";
-    setPreviewImageSize(renderedWidth, viewportSize);
+    elements.previewImage.style.width = `${viewportSize}px`;
+    elements.previewImage.style.height = `${renderedHeight}px`;
+    elements.previewImage.style.left = "0px";
+    elements.previewImage.style.top = `${-offsetPx}px`;
   }
 }
 

@@ -1,7 +1,3 @@
-function sanitizeFileName(name) {
-  return name.replace(/[<>:"/\\|?*\u0000-\u001F]/g, " ").trim().replace(/\s+/g, " ");
-}
-
 function buildSquareCropRect(dimensions, cropOffset = 50) {
   const { width, height } = dimensions;
   if (width === height) {
@@ -50,7 +46,6 @@ function resolveSquareCropRect(metadata, cropRect) {
 }
 
 module.exports = {
-  sanitizeFileName,
   buildSquareCropRect,
   resolveSquareCropRect
 };
