@@ -98,9 +98,26 @@ function buildCombinedPath() {
   return buildPathForItem(state.selectedItem);
 }
 
+function getOutputFolderName() {
+  return String(state.outputFolderPath || "")
+    .split(/[\\/]+/)
+    .filter(Boolean)
+    .pop() || "";
+}
+
+function getPathWithoutSourceFolder(item) {
+  return String(item?.relativePath || "").split("/").slice(1).join("/");
+}
+
+function buildCopyRelativePath(item) {
+  const outputFolderName = getOutputFolderName();
+  const exportedRelativePath = getPathWithoutSourceFolder(item);
+  return outputFolderName && exportedRelativePath ? `${outputFolderName}/${exportedRelativePath}` : item.relativePath;
+}
+
 function buildPathForItem(item) {
   const prefix = sanitizePrefixInput(elements.pathPrefixInput.value);
-  const relativePath = item.relativePath;
+  const relativePath = buildCopyRelativePath(item);
   return prefix ? `${prefix}/${relativePath}` : relativePath;
 }
 
@@ -116,7 +133,7 @@ function buildBatchCopyText() {
 function buildOutputItems(items) {
   return items.map((item) => ({
     sourcePath: item.assetPath,
-    relativePath: item.relativePath.split("/").slice(1).join("/")
+    relativePath: getPathWithoutSourceFolder(item)
   }));
 }
 
@@ -603,6 +620,7 @@ async function selectOutputFolder() {
 
     state.outputFolderPath = result.outputFolderPath || "";
     elements.outputFolderInput.value = state.outputFolderPath;
+    renderPathPreview();
     setStatus("已设置导出文件夹。");
   } catch (error) {
     setStatus(error.message || "设置导出文件夹失败。", true);

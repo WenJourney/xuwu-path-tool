@@ -14,6 +14,11 @@ function buildCombinedPath(prefix, relativePath) {
   return cleanPrefix ? `${cleanPrefix}/${relativePath}` : relativePath;
 }
 
+function buildCopiedRelativePath(outputFolderName, relativePath) {
+  const outputRelativePath = buildOutputRelativePath(relativePath);
+  return outputFolderName && outputRelativePath ? `${outputFolderName}/${outputRelativePath}` : relativePath;
+}
+
 function buildCopyText(prefix, relativePath, appendPipe = false) {
   const combinedPath = buildCombinedPath(prefix, relativePath);
   return appendPipe ? `${combinedPath}|` : combinedPath;
@@ -179,6 +184,11 @@ async function main() {
   const outputRelativePath = buildOutputRelativePath(relativePath);
   if (outputRelativePath !== `sub/${path.basename(reviewPath)}`) {
     throw new Error("导出文件夹应替代当前文件夹名称，保存时从二级目录开始。");
+  }
+
+  const copiedRelativePath = buildCopiedRelativePath("20260520", relativePath);
+  if (copiedRelativePath !== `20260520/sub/${path.basename(reviewPath)}`) {
+    throw new Error("复制路径应使用导出文件夹名称替换当前文件夹名称。");
   }
 
   const cropRect = buildSquareCropRect({ width: 1200, height: 800 }, 50);
