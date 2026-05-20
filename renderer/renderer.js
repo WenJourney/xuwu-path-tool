@@ -696,6 +696,18 @@ elements.cropSlider.addEventListener("input", (event) => {
   updateActionState();
 });
 
+elements.previewImage.addEventListener("click", async () => {
+  if (!state.selectedItem) {
+    return;
+  }
+
+  try {
+    await window.desktopAPI.openExternalViewer(state.selectedItem.assetPath);
+  } catch (error) {
+    setStatus(getReadableErrorMessage(error, "打开图片失败。"), true);
+  }
+});
+
 elements.pathPrefixInput.addEventListener("input", async (event) => {
   state.pathPrefix = sanitizePrefixInput(event.target.value);
   renderPathPreview();

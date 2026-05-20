@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, dialog, ipcMain } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, ipcMain, shell } = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
 const sharp = require("sharp");
@@ -433,6 +433,15 @@ ipcMain.handle("settings:clearFolderPath", async () => {
 
 ipcMain.handle("clipboard:copyText", async (_event, text) => {
   clipboard.writeText(String(text || ""));
+  return { ok: true };
+});
+
+ipcMain.handle("image:openExternalViewer", async (_event, assetPath) => {
+  const result = await shell.openPath(String(assetPath || ""));
+  if (result) {
+    throw new Error(result);
+  }
+
   return { ok: true };
 });
 

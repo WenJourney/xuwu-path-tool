@@ -504,7 +504,7 @@ input[type="text"] {
 .crop-viewport img {
   position: absolute;
   user-select: none;
-  pointer-events: none;
+  cursor: zoom-in;
   -webkit-user-drag: none;
 }
 

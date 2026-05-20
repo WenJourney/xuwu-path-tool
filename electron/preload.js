@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("desktopAPI", {
   copyText: (text) => ipcRenderer.invoke("clipboard:copyText", text),
   setPathPrefix: (pathPrefix) => ipcRenderer.invoke("settings:setPathPrefix", pathPrefix),
   clearFolderPath: () => ipcRenderer.invoke("settings:clearFolderPath"),
+  openExternalViewer: (assetPath) => ipcRenderer.invoke("image:openExternalViewer", assetPath),
   probeImage: (assetPath) => ipcRenderer.invoke("image:probe", assetPath),
   hasTransparentFirstPixel: (assetPath) => ipcRenderer.invoke("image:hasTransparentFirstPixel", assetPath),
   replaceWithCrop: (payload) => ipcRenderer.invoke("image:replaceWithCrop", payload),
