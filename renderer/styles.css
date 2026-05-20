@@ -94,6 +94,20 @@ h2 {
   font-size: 24px;
 }
 
+.title-folder-label {
+  display: inline-block;
+  max-width: 170px;
+  margin-left: 8px;
+  color: var(--muted);
+  font-family: "Avenir Next", "PingFang SC", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--muted);
 }
@@ -521,7 +535,7 @@ input[type="range"] {
 .settings-group {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   height: 100%;
   min-height: 0;
 }
@@ -542,8 +556,8 @@ input[type="range"] {
 }
 
 .output-card {
-  height: 340px;
-  min-height: 340px;
+  flex: 1 1 auto;
+  min-height: 180px;
   border-radius: 18px;
   padding: 16px;
   background: rgba(255, 248, 240, 0.86);
@@ -661,6 +675,7 @@ input[type="range"] {
   display: grid;
   gap: 12px;
   padding-top: 8px;
+  flex-shrink: 0;
 }
 
 .crop-control-panel .field {

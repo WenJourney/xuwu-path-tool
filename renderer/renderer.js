@@ -36,7 +36,7 @@ const elements = {
   cropSlider: document.getElementById("cropSlider"),
   sliderLabel: document.getElementById("sliderLabel"),
   pathPrefixInput: document.getElementById("pathPrefixInput"),
-  selectedFolderInput: document.getElementById("selectedFolderInput"),
+  selectedFolderLabel: document.getElementById("selectedFolderLabel"),
   outputFolderInput: document.getElementById("outputFolderInput"),
   selectOutputFolderButton: document.getElementById("selectOutputFolderButton"),
   pathPreviewText: document.getElementById("pathPreviewText"),
@@ -497,7 +497,7 @@ function setFolderData(folderPath, folderName, items) {
   state.selectedHasTransparentFirstPixel = false;
   state.whitePreviewEnabled = false;
 
-  elements.selectedFolderInput.value = state.selectedFolderName || state.selectedFolderPath;
+  elements.selectedFolderLabel.textContent = state.selectedFolderName || "未选择文件夹";
   elements.imageMeta.textContent = state.selectedFolderPath
     ? `${state.folderItems.length} 张图片`
     : "未选择图片";
