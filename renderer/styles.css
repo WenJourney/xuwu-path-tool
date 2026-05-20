@@ -495,10 +495,10 @@ input[type="text"] {
 
 .crop-viewport {
   position: relative;
-  width: var(--preview-box);
-  height: var(--preview-box);
-  min-width: var(--preview-box);
-  min-height: var(--preview-box);
+  width: min(var(--preview-box), 100%);
+  aspect-ratio: 1;
+  min-width: 0;
+  max-width: var(--preview-box);
   overflow: hidden;
   border-radius: 0;
   background: #e8dcc9;
@@ -515,7 +515,6 @@ input[type="text"] {
 
 .crop-viewport img {
   position: absolute;
-  inset: 0;
   user-select: none;
   pointer-events: none;
   -webkit-user-drag: none;
