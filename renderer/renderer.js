@@ -667,6 +667,7 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
         }
 
         await cropSelectedImage();
+        await prepareImageForExport(state.selectedItem);
         const nextItemToCrop = getSelectedItems().find((item) => item.width !== item.height);
         if (nextItemToCrop) {
           const nextSelectionNumber = getSelectionIndex(nextItemToCrop.id) + 1;
@@ -698,6 +699,7 @@ async function copyCurrentPath({ appendPipe = false } = {}) {
       }
 
       await cropSelectedImage();
+      await prepareImageForExport(state.selectedItem);
     } else {
       await prepareImageForExport(state.selectedItem);
     }
