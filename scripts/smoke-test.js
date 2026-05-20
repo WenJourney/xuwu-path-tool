@@ -23,6 +23,10 @@ function buildBatchCopyText(prefix, relativePaths) {
   return relativePaths.map((relativePath) => buildCombinedPath(prefix, relativePath)).join("|");
 }
 
+function buildOutputRelativePath(relativePath) {
+  return String(relativePath || "").split("/").slice(1).join("/");
+}
+
 async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   const metadata = await sharp(sourcePath).metadata();
   const extension = path.extname(sourcePath).toLowerCase();
@@ -170,6 +174,11 @@ async function main() {
   const noPrefixPath = buildCombinedPath("", relativePath);
   if (noPrefixPath !== relativePath) {
     throw new Error("没有输入内容时，应只复制文件夹相对路径。");
+  }
+
+  const outputRelativePath = buildOutputRelativePath(relativePath);
+  if (outputRelativePath !== `sub/${path.basename(reviewPath)}`) {
+    throw new Error("导出文件夹应替代当前文件夹名称，保存时从二级目录开始。");
   }
 
   const cropRect = buildSquareCropRect({ width: 1200, height: 800 }, 50);

@@ -116,7 +116,7 @@ function buildBatchCopyText() {
 function buildOutputItems(items) {
   return items.map((item) => ({
     sourcePath: item.assetPath,
-    relativePath: item.relativePath
+    relativePath: item.relativePath.split("/").slice(1).join("/")
   }));
 }
 
