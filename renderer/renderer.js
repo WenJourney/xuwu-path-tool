@@ -382,7 +382,7 @@ function renderPreview() {
   if (width === height) {
     state.cropAxis = "none";
     elements.warningBanner.classList.add("hidden");
-    elements.cropControlPanel.classList.add("hidden");
+    elements.cropControlPanel.classList.add("inactive");
     elements.previewImage.style.width = `${viewportSize}px`;
     elements.previewImage.style.height = `${viewportSize}px`;
     elements.previewImage.style.left = "0px";
@@ -391,7 +391,7 @@ function renderPreview() {
   }
 
   elements.warningBanner.classList.add("hidden");
-  elements.cropControlPanel.classList.remove("hidden");
+  elements.cropControlPanel.classList.remove("inactive");
 
   if (width > height) {
     state.cropAxis = "x";
