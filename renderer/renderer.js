@@ -55,7 +55,6 @@ const elements = {
   quickFolderList: document.getElementById("quickFolderList"),
   quickPendingCount: document.getElementById("quickPendingCount"),
   quickPendingList: document.getElementById("quickPendingList"),
-  quickImageDropZone: document.getElementById("quickImageDropZone"),
   quickSaveStatus: document.getElementById("quickSaveStatus"),
   saveQuickImagesButton: document.getElementById("saveQuickImagesButton")
 };
@@ -368,7 +367,7 @@ function renderQuickPendingList() {
   elements.quickPendingList.innerHTML = "";
 
   if (state.pendingQuickImages.length === 0) {
-    elements.quickPendingList.innerHTML = '<p class="muted">拖入图片后在这里预览。</p>';
+    elements.quickPendingList.innerHTML = '<p class="muted">拖入一张或多张图片</p>';
     elements.saveQuickImagesButton.disabled = true;
     return;
   }
@@ -403,7 +402,7 @@ function openQuickSaveModal() {
 
 function closeQuickSaveModal() {
   elements.quickSaveModal.classList.add("hidden");
-  elements.quickImageDropZone.classList.remove("drag-active");
+  elements.quickPendingList.classList.remove("drag-active");
   state.pendingQuickImages = [];
   renderQuickPendingList();
 }
@@ -861,25 +860,25 @@ elements.previewPanel.addEventListener("drop", async (event) => {
 });
 
 ["dragenter", "dragover"].forEach((eventName) => {
-  elements.quickImageDropZone.addEventListener(eventName, (event) => {
+  elements.quickPendingList.addEventListener(eventName, (event) => {
     event.preventDefault();
     event.stopPropagation();
-    elements.quickImageDropZone.classList.add("drag-active");
+    elements.quickPendingList.classList.add("drag-active");
   });
 });
 
 ["dragleave", "dragend", "drop"].forEach((eventName) => {
-  elements.quickImageDropZone.addEventListener(eventName, (event) => {
+  elements.quickPendingList.addEventListener(eventName, (event) => {
     event.preventDefault();
     event.stopPropagation();
     if (eventName !== "drop") {
-      elements.quickImageDropZone.classList.remove("drag-active");
+      elements.quickPendingList.classList.remove("drag-active");
     }
   });
 });
 
-elements.quickImageDropZone.addEventListener("drop", async (event) => {
-  elements.quickImageDropZone.classList.remove("drag-active");
+elements.quickPendingList.addEventListener("drop", async (event) => {
+  elements.quickPendingList.classList.remove("drag-active");
 
   try {
     const files = Array.from(event.dataTransfer?.files || []);
