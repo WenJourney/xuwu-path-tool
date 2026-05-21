@@ -42,9 +42,9 @@ async function writeSettings(nextSettings) {
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1320,
+    width: 1480,
     height: 860,
-    minWidth: 1240,
+    minWidth: 1400,
     minHeight: 760,
     resizable: false,
     maximizable: false,

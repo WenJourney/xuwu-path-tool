@@ -13,7 +13,7 @@
   --shell-pad-y: 16px;
   --panel-pad: 18px;
   --panel-radius: 24px;
-  --sidebar-width: 296px;
+  --sidebar-width: 400px;
   --settings-width: 340px;
   --preview-box: 560px;
 }
@@ -24,7 +24,7 @@
 
 body {
   margin: 0;
-  min-width: 1240px;
+  min-width: 1400px;
   min-height: 760px;
   overflow: hidden;
   font-family: "Avenir Next", "PingFang SC", sans-serif;
@@ -39,7 +39,7 @@ input {
 
 .app-shell {
   width: 100%;
-  min-width: 1240px;
+  min-width: 1400px;
   height: 100vh;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
