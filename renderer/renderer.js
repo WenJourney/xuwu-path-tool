@@ -384,9 +384,19 @@ function renderQuickPendingList() {
     card.querySelector("button").addEventListener("click", () => {
       state.pendingQuickImages.splice(index, 1);
       renderQuickPendingList();
+      updateQuickPendingStatus();
     });
     elements.quickPendingList.appendChild(card);
   });
+}
+
+function updateQuickPendingStatus() {
+  if (state.pendingQuickImages.length === 0) {
+    elements.quickSaveStatus.textContent = "";
+    return;
+  }
+
+  elements.quickSaveStatus.textContent = `已添加 ${state.pendingQuickImages.length} 张图片，点击保存后写入文件夹。`;
 }
 
 function openQuickSaveModal() {
@@ -895,8 +905,8 @@ elements.quickPendingList.addEventListener("drop", async (event) => {
     }
 
     state.pendingQuickImages.push(...images);
-    elements.quickSaveStatus.textContent = `已添加 ${images.length} 张图片，点击保存后写入文件夹。`;
     renderQuickPendingList();
+    updateQuickPendingStatus();
   } catch (error) {
     elements.quickSaveStatus.textContent = getReadableErrorMessage(error, "读取图片失败。");
   }
