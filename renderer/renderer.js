@@ -185,6 +185,7 @@ function getThirdLevelFolders() {
     if (!foldersByPath.has(relativePath)) {
       foldersByPath.set(relativePath, {
         name: folderParts[2],
+        secondLevelName: folderParts[1],
         relativePath
       });
     }
@@ -331,7 +332,11 @@ function renderQuickFolderList() {
       return true;
     }
 
-    return folder.name.toLowerCase().includes(query) || folder.relativePath.toLowerCase().includes(query);
+    return (
+      folder.name.toLowerCase().includes(query) ||
+      folder.secondLevelName.toLowerCase().includes(query) ||
+      folder.relativePath.toLowerCase().includes(query)
+    );
   });
 
   elements.quickFolderList.innerHTML = "";
@@ -351,7 +356,7 @@ function renderQuickFolderList() {
     button.className = `quick-folder-option${state.selectedQuickFolderPath === folder.relativePath ? " selected" : ""}`;
     button.innerHTML = `
       <strong>${escapeHtml(folder.name)}</strong>
-      <span>${escapeHtml(folder.relativePath)}</span>
+      <span>${escapeHtml(folder.secondLevelName)}</span>
     `;
     button.addEventListener("click", () => {
       state.selectedQuickFolderPath = folder.relativePath;
