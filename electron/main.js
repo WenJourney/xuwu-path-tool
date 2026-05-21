@@ -99,19 +99,28 @@ function resolveFolderPathFromRelativePath(rootFolderPath, relativeFolderPath) {
   return targetPath;
 }
 
-async function getUniqueImagePath(targetFolderPath, folderName, extension) {
+async function getExistingFileNameStems(targetFolderPath) {
+  const entries = await fs.readdir(targetFolderPath, { withFileTypes: true });
+  return new Set(
+    entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.parse(entry.name).name)
+  );
+}
+
+async function getUniqueImagePath(targetFolderPath, folderName, extension, reservedStems = new Set()) {
   const cleanExtension = extension.toLowerCase();
+  const existingStems = await getExistingFileNameStems(targetFolderPath);
   let index = 0;
 
   while (true) {
     const suffix = index === 0 ? "" : `_${index}`;
-    const candidatePath = path.join(targetFolderPath, `${folderName}${suffix}${cleanExtension}`);
-    try {
-      await fs.access(candidatePath);
-      index += 1;
-    } catch {
-      return candidatePath;
+    const candidateStem = `${folderName}${suffix}`;
+    if (!existingStems.has(candidateStem) && !reservedStems.has(candidateStem)) {
+      reservedStems.add(candidateStem);
+      return path.join(targetFolderPath, `${candidateStem}${cleanExtension}`);
     }
+    index += 1;
   }
 }
 
@@ -378,29 +387,41 @@ async function copyImagesToOutputFolder(outputFolderPath, items) {
 }
 
 async function saveDraggedImageToThirdFolder(payload) {
-  const sourcePath = payload?.sourcePath;
+  const sourcePaths = Array.isArray(payload?.sourcePaths) ? payload.sourcePaths : [payload?.sourcePath].filter(Boolean);
   const rootFolderPath = payload?.rootFolderPath;
   const targetRelativeFolderPath = payload?.targetRelativeFolderPath;
-  const extension = path.extname(sourcePath || "").toLowerCase();
 
-  if (!sourcePath || !SUPPORTED_EXTENSIONS.has(extension)) {
-    throw new Error("请拖入 jpg、png、webp 或 tiff 图片。");
-  }
-
-  const sourceStats = await fs.stat(sourcePath);
-  if (!sourceStats.isFile()) {
-    throw new Error("请拖入一个图片文件。");
+  if (sourcePaths.length === 0) {
+    throw new Error("请先拖入图片。");
   }
 
   const targetFolderPath = resolveFolderPathFromRelativePath(rootFolderPath, targetRelativeFolderPath);
   const folderName = path.basename(targetFolderPath);
-  const targetPath = await getUniqueImagePath(targetFolderPath, folderName, extension);
+  const reservedStems = new Set();
+  const savedItems = [];
 
-  await fs.copyFile(sourcePath, targetPath);
+  for (const sourcePath of sourcePaths) {
+    const extension = path.extname(sourcePath || "").toLowerCase();
+    if (!sourcePath || !SUPPORTED_EXTENSIONS.has(extension)) {
+      throw new Error("请拖入 jpg、png、webp 或 tiff 图片。");
+    }
+
+    const sourceStats = await fs.stat(sourcePath);
+    if (!sourceStats.isFile()) {
+      throw new Error("请拖入图片文件。");
+    }
+
+    const targetPath = await getUniqueImagePath(targetFolderPath, folderName, extension, reservedStems);
+    await fs.copyFile(sourcePath, targetPath);
+    savedItems.push({
+      targetPath,
+      filename: path.basename(targetPath)
+    });
+  }
 
   return {
-    targetPath,
-    filename: path.basename(targetPath)
+    savedItems,
+    savedCount: savedItems.length
   };
 }
 

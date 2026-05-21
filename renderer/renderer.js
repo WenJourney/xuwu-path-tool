@@ -14,7 +14,8 @@ const state = {
   cropAdjusted: false,
   selectedHasTransparentFirstPixel: false,
   whitePreviewEnabled: false,
-  selectedQuickFolderPath: ""
+  selectedQuickFolderPath: "",
+  pendingQuickImages: []
 };
 
 const elements = {
@@ -52,8 +53,11 @@ const elements = {
   closeQuickSaveButton: document.getElementById("closeQuickSaveButton"),
   quickFolderSearchInput: document.getElementById("quickFolderSearchInput"),
   quickFolderList: document.getElementById("quickFolderList"),
+  quickPendingCount: document.getElementById("quickPendingCount"),
+  quickPendingList: document.getElementById("quickPendingList"),
   quickImageDropZone: document.getElementById("quickImageDropZone"),
-  quickSaveStatus: document.getElementById("quickSaveStatus")
+  quickSaveStatus: document.getElementById("quickSaveStatus"),
+  saveQuickImagesButton: document.getElementById("saveQuickImagesButton")
 };
 
 let toastTimer = null;
@@ -359,11 +363,40 @@ function renderQuickFolderList() {
   }
 }
 
+function renderQuickPendingList() {
+  elements.quickPendingCount.textContent = `${state.pendingQuickImages.length} 张`;
+  elements.quickPendingList.innerHTML = "";
+
+  if (state.pendingQuickImages.length === 0) {
+    elements.quickPendingList.innerHTML = '<p class="muted">拖入图片后在这里预览。</p>';
+    elements.saveQuickImagesButton.disabled = true;
+    return;
+  }
+
+  elements.saveQuickImagesButton.disabled = false;
+  state.pendingQuickImages.forEach((image, index) => {
+    const card = document.createElement("div");
+    card.className = "quick-pending-card";
+    card.innerHTML = `
+      <img src="${fileUrlFromPath(image.path)}" alt="${escapeHtml(image.name)}" />
+      <span>${escapeHtml(image.name)}</span>
+      <button type="button" aria-label="删除 ${escapeHtml(image.name)}">删除</button>
+    `;
+    card.querySelector("button").addEventListener("click", () => {
+      state.pendingQuickImages.splice(index, 1);
+      renderQuickPendingList();
+    });
+    elements.quickPendingList.appendChild(card);
+  });
+}
+
 function openQuickSaveModal() {
   state.selectedQuickFolderPath = "";
+  state.pendingQuickImages = [];
   elements.quickSaveStatus.textContent = "";
   elements.quickFolderSearchInput.value = "";
   renderQuickFolderList();
+  renderQuickPendingList();
   elements.quickSaveModal.classList.remove("hidden");
   elements.quickFolderSearchInput.focus();
 }
@@ -371,6 +404,8 @@ function openQuickSaveModal() {
 function closeQuickSaveModal() {
   elements.quickSaveModal.classList.add("hidden");
   elements.quickImageDropZone.classList.remove("drag-active");
+  state.pendingQuickImages = [];
+  renderQuickPendingList();
 }
 
 function updateLibrarySelection() {
@@ -689,6 +724,42 @@ async function refreshCurrentFolder({ preserveQuery = true } = {}) {
   }
 }
 
+async function saveQuickImages() {
+  try {
+    if (!state.selectedFolderPath) {
+      window.alert("请先选择图片文件夹。");
+      return;
+    }
+
+    if (!state.selectedQuickFolderPath) {
+      window.alert("请先选择一个三级文件夹。");
+      return;
+    }
+
+    if (state.pendingQuickImages.length === 0) {
+      window.alert("请先拖入图片。");
+      return;
+    }
+
+    elements.saveQuickImagesButton.disabled = true;
+    const result = await window.desktopAPI.saveDraggedToThirdFolder({
+      sourcePaths: state.pendingQuickImages.map((image) => image.path),
+      rootFolderPath: state.selectedFolderPath,
+      targetRelativeFolderPath: state.selectedQuickFolderPath
+    });
+
+    state.pendingQuickImages = [];
+    renderQuickPendingList();
+    elements.quickSaveStatus.textContent = `已保存 ${result.savedCount} 张图片。`;
+    await refreshCurrentFolder();
+    renderQuickFolderList();
+    showToast(`已保存 ${result.savedCount} 张图片`);
+  } catch (error) {
+    elements.quickSaveStatus.textContent = getReadableErrorMessage(error, "保存图片失败。");
+    renderQuickPendingList();
+  }
+}
+
 async function importContentExcel() {
   try {
     setStatus("正在读取内容 Excel...");
@@ -734,6 +805,7 @@ elements.importContentExcelButton.addEventListener("click", importContentExcel);
 elements.openQuickSaveButton.addEventListener("click", openQuickSaveModal);
 elements.closeQuickSaveButton.addEventListener("click", closeQuickSaveModal);
 elements.quickFolderSearchInput.addEventListener("input", renderQuickFolderList);
+elements.saveQuickImagesButton.addEventListener("click", saveQuickImages);
 elements.selectOutputFolderButton.addEventListener("click", selectOutputFolder);
 elements.clearSelectionButton.addEventListener("click", () => {
   clearSelectedItems();
@@ -810,35 +882,24 @@ elements.quickImageDropZone.addEventListener("drop", async (event) => {
   elements.quickImageDropZone.classList.remove("drag-active");
 
   try {
-    if (!state.selectedFolderPath) {
-      window.alert("请先选择图片文件夹。");
-      return;
-    }
+    const files = Array.from(event.dataTransfer?.files || []);
+    const images = files
+      .map((file) => ({
+        path: window.desktopAPI.getDroppedFilePath(file),
+        name: file.name
+      }))
+      .filter((image) => image.path);
 
-    if (!state.selectedQuickFolderPath) {
-      window.alert("请先选择一个三级文件夹。");
-      return;
-    }
-
-    const [file] = Array.from(event.dataTransfer?.files || []);
-    const sourcePath = file ? window.desktopAPI.getDroppedFilePath(file) : "";
-    if (!sourcePath) {
+    if (images.length === 0) {
       window.alert("无法读取拖入的图片。");
       return;
     }
 
-    const result = await window.desktopAPI.saveDraggedToThirdFolder({
-      sourcePath,
-      rootFolderPath: state.selectedFolderPath,
-      targetRelativeFolderPath: state.selectedQuickFolderPath
-    });
-
-    elements.quickSaveStatus.textContent = `已保存：${result.filename}`;
-    await refreshCurrentFolder();
-    renderQuickFolderList();
-    showToast(`已保存 ${result.filename}`);
+    state.pendingQuickImages.push(...images);
+    elements.quickSaveStatus.textContent = `已添加 ${images.length} 张图片，点击保存后写入文件夹。`;
+    renderQuickPendingList();
   } catch (error) {
-    elements.quickSaveStatus.textContent = getReadableErrorMessage(error, "保存图片失败。");
+    elements.quickSaveStatus.textContent = getReadableErrorMessage(error, "读取图片失败。");
   }
 });
 

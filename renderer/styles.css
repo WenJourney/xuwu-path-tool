@@ -639,7 +639,7 @@ input[type="range"] {
 }
 
 .quick-save-dialog {
-  width: min(560px, 100%);
+  width: min(760px, 100%);
   max-height: calc(100vh - 64px);
   display: flex;
   flex-direction: column;
@@ -650,6 +650,38 @@ input[type="range"] {
   padding: 18px;
   background: #fffdf9;
   box-shadow: 0 24px 80px rgba(39, 27, 16, 0.22);
+}
+
+.quick-save-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 14px;
+  min-height: 0;
+}
+
+.quick-save-left,
+.quick-save-right {
+  min-width: 0;
+}
+
+.quick-save-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.quick-preview-header,
+.quick-save-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.quick-preview-header span {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .modal-header {
@@ -718,6 +750,67 @@ input[type="range"] {
 .quick-drop-zone.drag-active {
   border-color: var(--accent);
   background: rgba(255, 247, 236, 0.96);
+}
+
+.quick-pending-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 220px;
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid rgba(84, 58, 28, 0.08);
+  border-radius: 14px;
+  padding: 8px;
+  background: rgba(255, 248, 240, 0.55);
+}
+
+.quick-pending-list .muted {
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+}
+
+.quick-pending-card {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.quick-pending-card img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #efe3d0;
+}
+
+.quick-pending-card span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-pending-card button {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 7px;
+  background: rgba(39, 27, 16, 0.82);
+  color: #fff8ef;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.quick-save-footer .primary-button {
+  flex: 0 0 auto;
+  padding: 10px 20px;
 }
 
 .sidebar .panel {

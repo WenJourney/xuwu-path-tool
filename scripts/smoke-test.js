@@ -95,16 +95,19 @@ async function replaceTransparentBackgroundWithWhite(sourcePath) {
 }
 
 async function getUniqueImagePath(targetFolderPath, folderName, extension) {
+  const existingStems = new Set(
+    (await fs.readdir(targetFolderPath, { withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.parse(entry.name).name)
+  );
   let index = 0;
   while (true) {
     const suffix = index === 0 ? "" : `_${index}`;
-    const candidatePath = path.join(targetFolderPath, `${folderName}${suffix}${extension}`);
-    try {
-      await fs.access(candidatePath);
-      index += 1;
-    } catch {
-      return candidatePath;
+    const candidateStem = `${folderName}${suffix}`;
+    if (!existingStems.has(candidateStem)) {
+      return path.join(targetFolderPath, `${candidateStem}${extension}`);
     }
+    index += 1;
   }
 }
 
@@ -217,9 +220,9 @@ async function main() {
     throw new Error("补充图片应使用三级文件夹名称命名。");
   }
   await fs.writeFile(nextSupplementPath, "placeholder");
-  const secondSupplementPath = await getUniqueImagePath(thirdLevelPath, thirdFolderName, ".jpg");
-  if (path.basename(secondSupplementPath) !== "Product_A_1.jpg") {
-    throw new Error("补充图片重名时应追加递增编号。");
+  const secondSupplementPath = await getUniqueImagePath(thirdLevelPath, thirdFolderName, ".png");
+  if (path.basename(secondSupplementPath) !== "Product_A_1.png") {
+    throw new Error("补充图片重名时应忽略扩展名并追加递增编号。");
   }
 
   const copiedRelativePath = buildCopiedRelativePath("20260520", relativePath);
