@@ -699,7 +699,8 @@ input[type="range"] {
   gap: 8px;
   min-height: 330px;
   max-height: 420px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding-right: 4px;
 }
 
@@ -707,6 +708,8 @@ input[type="range"] {
   display: grid;
   gap: 4px;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: 1px solid rgba(84, 58, 28, 0.1);
   border-radius: 12px;
   padding: 10px 12px;
@@ -723,6 +726,9 @@ input[type="range"] {
 
 .quick-folder-option strong {
   font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .quick-folder-option span {
