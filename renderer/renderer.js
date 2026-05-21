@@ -300,7 +300,7 @@ function renderLibraryList({ preserveScroll = false } = {}) {
     card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}${isChecked ? " checked" : ""}`;
     const filenameTag = getFilenameTag(item.filename);
     const filenameTagHtml = filenameTag
-      ? `<div class="thumbnail-tag-row"><span class="thumbnail-filename-tag">${escapeHtml(filenameTag)}</span></div>`
+      ? `<span class="thumbnail-filename-tag">${escapeHtml(filenameTag)}</span>`
       : "";
 
     card.innerHTML = `
@@ -311,8 +311,10 @@ function renderLibraryList({ preserveScroll = false } = {}) {
       <img src="${fileUrlFromPath(item.thumbnailPath, item.cacheKey)}" alt="" />
       <div>
         <strong></strong>
-        <span class="muted">${item.width} × ${item.height}</span>
-        ${filenameTagHtml}
+        <span class="thumbnail-meta-row">
+          <span class="muted">${item.width} × ${item.height}</span>
+          ${filenameTagHtml}
+        </span>
       </div>
     `;
     card.querySelector("img").alt = item.filename;
