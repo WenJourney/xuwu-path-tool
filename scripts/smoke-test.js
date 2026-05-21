@@ -5,6 +5,7 @@ const sharp = require("sharp");
 const XLSX = require("xlsx");
 const {
   extractThirteenDigitBarcode,
+  getOriginalCellText,
   readOriginalContentByBarcodeFromExcel
 } = require("../electron/excel-utils");
 const { buildSquareCropRect, resolveSquareCropRect } = require("../electron/export-utils");
@@ -156,9 +157,10 @@ async function main() {
     .toFile(barcodeImagePath);
 
   const contentWorkbook = XLSX.utils.book_new();
+  const originalExcelText = " Hydrating  toner pad,\n gentle formula ";
   const contentWorksheet = XLSX.utils.aoa_to_sheet([
     ["Barcode", "Original EN (CSV)"],
-    [8809983770076, "Hydrating toner pad, gentle formula"],
+    [8809983770076, originalExcelText],
     ["1234567890123", "Other product copy"]
   ]);
   XLSX.utils.book_append_sheet(contentWorkbook, contentWorksheet, "Sheet1");
@@ -166,13 +168,17 @@ async function main() {
   XLSX.writeFile(contentWorkbook, contentExcelPath);
 
   const originalContentByBarcode = readOriginalContentByBarcodeFromExcel(contentExcelPath);
-  if (originalContentByBarcode["8809983770076"] !== "Hydrating toner pad, gentle formula") {
-    throw new Error("内容 Excel 应通过 Barcode 读取 Original EN (CSV)。");
+  if (originalContentByBarcode["8809983770076"] !== originalExcelText) {
+    throw new Error("内容 Excel 应通过 Barcode 原样读取 Original EN (CSV)，不能 trim 或改空格换行。");
   }
 
   const filenameBarcode = extractThirteenDigitBarcode(path.basename(barcodeImagePath));
-  if (originalContentByBarcode[filenameBarcode] !== "Hydrating toner pad, gentle formula") {
+  if (originalContentByBarcode[filenameBarcode] !== originalExcelText) {
     throw new Error("图片文件名中的 13 位数字应能匹配内容 Excel 的 Barcode。");
+  }
+
+  if (getOriginalCellText("  keep\nspaces  ") !== "  keep\nspaces  ") {
+    throw new Error("Original EN (CSV) 原文显示不能改变空格或换行。");
   }
 
   const relativePath = ["folderA", "sub", path.basename(reviewPath)].join("/");

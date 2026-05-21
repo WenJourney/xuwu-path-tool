@@ -21,6 +21,14 @@ function extractThirteenDigitBarcode(value) {
   return match ? match[0] : "";
 }
 
+function getOriginalCellText(value) {
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  return String(value);
+}
+
 function readOriginalContentByBarcodeFromExcel(excelPath) {
   const workbook = XLSX.readFile(excelPath, {
     cellDates: false
@@ -50,7 +58,7 @@ function readOriginalContentByBarcodeFromExcel(excelPath) {
   const contentByBarcode = {};
   for (const row of dataRows) {
     const barcode = extractThirteenDigitBarcode(row[barcodeIndex]);
-    const originalContent = String(row[originalContentIndex] || "").trim();
+    const originalContent = getOriginalCellText(row[originalContentIndex]);
     if (barcode && originalContent) {
       contentByBarcode[barcode] = originalContent;
     }
@@ -61,6 +69,7 @@ function readOriginalContentByBarcodeFromExcel(excelPath) {
 
 module.exports = {
   extractThirteenDigitBarcode,
+  getOriginalCellText,
   normalizeBarcode,
   readOriginalContentByBarcodeFromExcel
 };
