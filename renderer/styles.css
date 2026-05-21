@@ -696,6 +696,8 @@ input[type="range"] {
 
 .quick-folder-list {
   display: grid;
+  align-content: start;
+  align-items: start;
   gap: 8px;
   min-height: 330px;
   max-height: 420px;
@@ -740,6 +742,8 @@ input[type="range"] {
 .quick-pending-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
   gap: 8px;
   min-height: 330px;
   max-height: 420px;
