@@ -333,8 +333,8 @@ input[type="text"] {
   display: block;
   font-size: 14px;
   line-height: 1.32;
-  max-height: 38px;
-  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
   word-break: break-all;
 }
 
@@ -552,9 +552,7 @@ input[type="range"] {
 }
 
 #outputFolderInput {
-  direction: rtl;
   text-align: left;
-  text-overflow: ellipsis;
 }
 
 .folder-button {

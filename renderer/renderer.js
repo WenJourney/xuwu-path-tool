@@ -658,7 +658,7 @@ async function selectItem(item) {
     state.selectedDimensions = await window.desktopAPI.probeImage(item.assetPath);
     state.selectedHasTransparentFirstPixel = await window.desktopAPI.hasTransparentFirstPixel(item.assetPath);
 
-    elements.imageMeta.textContent = `${item.relativePath} / ${state.selectedDimensions.width} × ${state.selectedDimensions.height}`;
+    elements.imageMeta.textContent = item.filename;
     renderPreviewHeaderInfo();
     renderWhitePreviewState();
     elements.emptyState.classList.add("hidden");
