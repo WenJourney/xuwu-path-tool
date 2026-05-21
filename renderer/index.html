@@ -42,6 +42,13 @@
                 <path d="M15 9l-6 6" />
               </svg>
             </button>
+            <button id="openQuickSaveButton" class="secondary-button icon-button" type="button" data-tooltip="补充图片" aria-label="补充图片">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6h5l2 2h9v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+                <path d="M12 11v6" />
+                <path d="M9 14h6" />
+              </svg>
+            </button>
           </div>
           <label class="field">
             <span>搜索文件夹图片</span>
@@ -130,6 +137,30 @@
     </div>
 
     <div id="toast" class="toast hidden"></div>
+
+    <div id="quickSaveModal" class="modal-overlay hidden">
+      <div class="quick-save-dialog" role="dialog" aria-modal="true" aria-labelledby="quickSaveTitle">
+        <div class="modal-header">
+          <h2 id="quickSaveTitle">补充图片</h2>
+          <button id="closeQuickSaveButton" class="secondary-button icon-button modal-close-button" type="button" data-tooltip="关闭" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12" />
+              <path d="M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+        <label class="field">
+          <span>搜索三级文件夹</span>
+          <input id="quickFolderSearchInput" type="text" placeholder="输入 Product_A 关键词" />
+        </label>
+        <div id="quickFolderList" class="quick-folder-list"></div>
+        <div id="quickImageDropZone" class="quick-drop-zone">
+          <strong>拖入图片保存到选中的三级文件夹</strong>
+          <span>文件名会使用三级文件夹名称，重名自动追加编号。</span>
+        </div>
+        <p id="quickSaveStatus" class="status-message"></p>
+      </div>
+    </div>
 
     <script src="./renderer.js"></script>
   </body>

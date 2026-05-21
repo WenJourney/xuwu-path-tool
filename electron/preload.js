@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld("desktopAPI", {
   hasTransparentFirstPixel: (assetPath) => ipcRenderer.invoke("image:hasTransparentFirstPixel", assetPath),
   replaceWithCrop: (payload) => ipcRenderer.invoke("image:replaceWithCrop", payload),
   replaceTransparentBackground: (payload) => ipcRenderer.invoke("image:replaceTransparentBackground", payload),
+  saveDraggedToThirdFolder: (payload) => ipcRenderer.invoke("image:saveDraggedToThirdFolder", payload),
   copyImagesToOutputFolder: (payload) => ipcRenderer.invoke("export:copyImagesToOutputFolder", payload)
 });

@@ -81,6 +81,40 @@ function resolveOutputImagePath(outputFolderPath, relativePath) {
   return targetPath;
 }
 
+function resolveFolderPathFromRelativePath(rootFolderPath, relativeFolderPath) {
+  const parts = String(relativeFolderPath || "")
+    .split("/")
+    .filter(Boolean);
+
+  if (parts.length < 3 || parts.some((part) => part === "." || part === ".." || path.isAbsolute(part))) {
+    throw new Error("请选择一个有效的三级文件夹。");
+  }
+
+  const rootPath = path.resolve(rootFolderPath);
+  const targetPath = path.resolve(rootPath, ...parts.slice(1));
+  if (targetPath !== rootPath && !targetPath.startsWith(`${rootPath}${path.sep}`)) {
+    throw new Error("目标文件夹超出当前图片文件夹。");
+  }
+
+  return targetPath;
+}
+
+async function getUniqueImagePath(targetFolderPath, folderName, extension) {
+  const cleanExtension = extension.toLowerCase();
+  let index = 0;
+
+  while (true) {
+    const suffix = index === 0 ? "" : `_${index}`;
+    const candidatePath = path.join(targetFolderPath, `${folderName}${suffix}${cleanExtension}`);
+    try {
+      await fs.access(candidatePath);
+      index += 1;
+    } catch {
+      return candidatePath;
+    }
+  }
+}
+
 async function walkImages(rootPath, currentPath = rootPath) {
   const entries = await fs.readdir(currentPath, { withFileTypes: true });
   const files = [];
@@ -343,6 +377,33 @@ async function copyImagesToOutputFolder(outputFolderPath, items) {
   };
 }
 
+async function saveDraggedImageToThirdFolder(payload) {
+  const sourcePath = payload?.sourcePath;
+  const rootFolderPath = payload?.rootFolderPath;
+  const targetRelativeFolderPath = payload?.targetRelativeFolderPath;
+  const extension = path.extname(sourcePath || "").toLowerCase();
+
+  if (!sourcePath || !SUPPORTED_EXTENSIONS.has(extension)) {
+    throw new Error("请拖入 jpg、png、webp 或 tiff 图片。");
+  }
+
+  const sourceStats = await fs.stat(sourcePath);
+  if (!sourceStats.isFile()) {
+    throw new Error("请拖入一个图片文件。");
+  }
+
+  const targetFolderPath = resolveFolderPathFromRelativePath(rootFolderPath, targetRelativeFolderPath);
+  const folderName = path.basename(targetFolderPath);
+  const targetPath = await getUniqueImagePath(targetFolderPath, folderName, extension);
+
+  await fs.copyFile(sourcePath, targetPath);
+
+  return {
+    targetPath,
+    filename: path.basename(targetPath)
+  };
+}
+
 ipcMain.handle("app:bootstrap", async () => {
   const settings = await readSettings();
   let folderData = {
@@ -534,6 +595,10 @@ ipcMain.handle("image:replaceTransparentBackground", async (_event, payload) => 
 ipcMain.handle("export:copyImagesToOutputFolder", async (_event, payload) => {
   const { outputFolderPath, items } = payload;
   return copyImagesToOutputFolder(outputFolderPath, Array.isArray(items) ? items : []);
+});
+
+ipcMain.handle("image:saveDraggedToThirdFolder", async (_event, payload) => {
+  return saveDraggedImageToThirdFolder(payload);
 });
 
 app.whenReady().then(() => {

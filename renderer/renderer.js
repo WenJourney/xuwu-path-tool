@@ -13,7 +13,8 @@ const state = {
   cropOffset: 0,
   cropAdjusted: false,
   selectedHasTransparentFirstPixel: false,
-  whitePreviewEnabled: false
+  whitePreviewEnabled: false,
+  selectedQuickFolderPath: ""
 };
 
 const elements = {
@@ -22,6 +23,7 @@ const elements = {
   libraryList: document.getElementById("libraryList"),
   selectFolderButton: document.getElementById("selectFolderButton"),
   importContentExcelButton: document.getElementById("importContentExcelButton"),
+  openQuickSaveButton: document.getElementById("openQuickSaveButton"),
   previewPanel: document.getElementById("previewPanel"),
   previewFilenameTagRow: document.getElementById("previewFilenameTagRow"),
   previewOriginalText: document.getElementById("previewOriginalText"),
@@ -45,7 +47,13 @@ const elements = {
   copyPathButton: document.getElementById("copyPathButton"),
   copySubPathButton: document.getElementById("copySubPathButton"),
   statusMessage: document.getElementById("statusMessage"),
-  toast: document.getElementById("toast")
+  toast: document.getElementById("toast"),
+  quickSaveModal: document.getElementById("quickSaveModal"),
+  closeQuickSaveButton: document.getElementById("closeQuickSaveButton"),
+  quickFolderSearchInput: document.getElementById("quickFolderSearchInput"),
+  quickFolderList: document.getElementById("quickFolderList"),
+  quickImageDropZone: document.getElementById("quickImageDropZone"),
+  quickSaveStatus: document.getElementById("quickSaveStatus")
 };
 
 let toastTimer = null;
@@ -158,6 +166,28 @@ function getSelectedItems() {
   return state.selectedOrder
     .map((id) => state.folderItems.find((item) => item.id === id))
     .filter(Boolean);
+}
+
+function getThirdLevelFolders() {
+  const foldersByPath = new Map();
+
+  for (const item of state.folderItems) {
+    const parts = item.relativePath.split("/");
+    if (parts.length < 4) {
+      continue;
+    }
+
+    const folderParts = parts.slice(0, 3);
+    const relativePath = folderParts.join("/");
+    if (!foldersByPath.has(relativePath)) {
+      foldersByPath.set(relativePath, {
+        name: folderParts[2],
+        relativePath
+      });
+    }
+  }
+
+  return [...foldersByPath.values()].sort((a, b) => a.relativePath.localeCompare(b.relativePath, "zh-CN"));
 }
 
 function getSelectionIndex(itemId) {
@@ -289,6 +319,58 @@ function renderLibraryList({ preserveScroll = false } = {}) {
     elements.libraryList.appendChild(card);
   }
   elements.libraryList.scrollTop = previousScrollTop;
+}
+
+function renderQuickFolderList() {
+  const query = elements.quickFolderSearchInput.value.trim().toLowerCase();
+  const folders = getThirdLevelFolders().filter((folder) => {
+    if (!query) {
+      return true;
+    }
+
+    return folder.name.toLowerCase().includes(query) || folder.relativePath.toLowerCase().includes(query);
+  });
+
+  elements.quickFolderList.innerHTML = "";
+  if (!state.selectedFolderPath) {
+    elements.quickFolderList.innerHTML = '<p class="muted">请先选择图片文件夹。</p>';
+    return;
+  }
+
+  if (folders.length === 0) {
+    elements.quickFolderList.innerHTML = '<p class="muted">没有匹配的三级文件夹。</p>';
+    return;
+  }
+
+  for (const folder of folders) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `quick-folder-option${state.selectedQuickFolderPath === folder.relativePath ? " selected" : ""}`;
+    button.innerHTML = `
+      <strong>${escapeHtml(folder.name)}</strong>
+      <span>${escapeHtml(folder.relativePath)}</span>
+    `;
+    button.addEventListener("click", () => {
+      state.selectedQuickFolderPath = folder.relativePath;
+      elements.quickSaveStatus.textContent = `已选择：${folder.name}`;
+      renderQuickFolderList();
+    });
+    elements.quickFolderList.appendChild(button);
+  }
+}
+
+function openQuickSaveModal() {
+  state.selectedQuickFolderPath = "";
+  elements.quickSaveStatus.textContent = "";
+  elements.quickFolderSearchInput.value = "";
+  renderQuickFolderList();
+  elements.quickSaveModal.classList.remove("hidden");
+  elements.quickFolderSearchInput.focus();
+}
+
+function closeQuickSaveModal() {
+  elements.quickSaveModal.classList.add("hidden");
+  elements.quickImageDropZone.classList.remove("drag-active");
 }
 
 function updateLibrarySelection() {
@@ -593,6 +675,20 @@ async function scanFolderPath(folderPath) {
   }
 }
 
+async function refreshCurrentFolder({ preserveQuery = true } = {}) {
+  if (!state.selectedFolderPath) {
+    return;
+  }
+
+  const query = preserveQuery ? elements.searchInput.value : "";
+  const result = await window.desktopAPI.scanFolderPath(state.selectedFolderPath);
+  setFolderData(result.folderPath, result.folderName, result.items || []);
+  elements.searchInput.value = query;
+  if (query) {
+    filterLibrary(query);
+  }
+}
+
 async function importContentExcel() {
   try {
     setStatus("正在读取内容 Excel...");
@@ -635,6 +731,9 @@ elements.searchInput.addEventListener("input", (event) => {
 
 elements.selectFolderButton.addEventListener("click", selectImageFolder);
 elements.importContentExcelButton.addEventListener("click", importContentExcel);
+elements.openQuickSaveButton.addEventListener("click", openQuickSaveModal);
+elements.closeQuickSaveButton.addEventListener("click", closeQuickSaveModal);
+elements.quickFolderSearchInput.addEventListener("input", renderQuickFolderList);
 elements.selectOutputFolderButton.addEventListener("click", selectOutputFolder);
 elements.clearSelectionButton.addEventListener("click", () => {
   clearSelectedItems();
@@ -687,6 +786,60 @@ elements.previewPanel.addEventListener("drop", async (event) => {
     return;
   }
   await scanFolderPath(droppedPath);
+});
+
+["dragenter", "dragover"].forEach((eventName) => {
+  elements.quickImageDropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    elements.quickImageDropZone.classList.add("drag-active");
+  });
+});
+
+["dragleave", "dragend", "drop"].forEach((eventName) => {
+  elements.quickImageDropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (eventName !== "drop") {
+      elements.quickImageDropZone.classList.remove("drag-active");
+    }
+  });
+});
+
+elements.quickImageDropZone.addEventListener("drop", async (event) => {
+  elements.quickImageDropZone.classList.remove("drag-active");
+
+  try {
+    if (!state.selectedFolderPath) {
+      window.alert("请先选择图片文件夹。");
+      return;
+    }
+
+    if (!state.selectedQuickFolderPath) {
+      window.alert("请先选择一个三级文件夹。");
+      return;
+    }
+
+    const [file] = Array.from(event.dataTransfer?.files || []);
+    const sourcePath = file ? window.desktopAPI.getDroppedFilePath(file) : "";
+    if (!sourcePath) {
+      window.alert("无法读取拖入的图片。");
+      return;
+    }
+
+    const result = await window.desktopAPI.saveDraggedToThirdFolder({
+      sourcePath,
+      rootFolderPath: state.selectedFolderPath,
+      targetRelativeFolderPath: state.selectedQuickFolderPath
+    });
+
+    elements.quickSaveStatus.textContent = `已保存：${result.filename}`;
+    await refreshCurrentFolder();
+    renderQuickFolderList();
+    showToast(`已保存 ${result.filename}`);
+  } catch (error) {
+    elements.quickSaveStatus.textContent = getReadableErrorMessage(error, "保存图片失败。");
+  }
 });
 
 elements.cropSlider.addEventListener("input", (event) => {

@@ -32,6 +32,10 @@ function buildOutputRelativePath(relativePath) {
   return String(relativePath || "").split("/").slice(1).join("/");
 }
 
+function getThirdFolderName(relativePath) {
+  return String(relativePath || "").split("/")[2] || "";
+}
+
 async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   const metadata = await sharp(sourcePath).metadata();
   const extension = path.extname(sourcePath).toLowerCase();
@@ -90,11 +94,27 @@ async function replaceTransparentBackgroundWithWhite(sourcePath) {
   return true;
 }
 
+async function getUniqueImagePath(targetFolderPath, folderName, extension) {
+  let index = 0;
+  while (true) {
+    const suffix = index === 0 ? "" : `_${index}`;
+    const candidatePath = path.join(targetFolderPath, `${folderName}${suffix}${extension}`);
+    try {
+      await fs.access(candidatePath);
+      index += 1;
+    } catch {
+      return candidatePath;
+    }
+  }
+}
+
 async function main() {
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "xuwu-path-tool-"));
   const folderPath = path.join(tempRoot, "folderA");
   const nestedPath = path.join(folderPath, "sub");
+  const thirdLevelPath = path.join(folderPath, "brand", "Product_A");
   await fs.mkdir(nestedPath, { recursive: true });
+  await fs.mkdir(thirdLevelPath, { recursive: true });
 
   const squarePath = path.join(folderPath, "product_alpha_false_01_main.jpg");
   const reviewPath = path.join(nestedPath, "product_beta_true_02_main.jpg");
@@ -184,6 +204,22 @@ async function main() {
   const outputRelativePath = buildOutputRelativePath(relativePath);
   if (outputRelativePath !== `sub/${path.basename(reviewPath)}`) {
     throw new Error("导出文件夹应替代当前文件夹名称，保存时从二级目录开始。");
+  }
+
+  const thirdLevelRelativePath = ["folderA", "brand", "Product_A", "source.jpg"].join("/");
+  const thirdFolderName = getThirdFolderName(thirdLevelRelativePath);
+  if (thirdFolderName !== "Product_A") {
+    throw new Error("三级文件夹名称应来自相对路径的第三段。");
+  }
+
+  const nextSupplementPath = await getUniqueImagePath(thirdLevelPath, thirdFolderName, ".jpg");
+  if (path.basename(nextSupplementPath) !== "Product_A.jpg") {
+    throw new Error("补充图片应使用三级文件夹名称命名。");
+  }
+  await fs.writeFile(nextSupplementPath, "placeholder");
+  const secondSupplementPath = await getUniqueImagePath(thirdLevelPath, thirdFolderName, ".jpg");
+  if (path.basename(secondSupplementPath) !== "Product_A_1.jpg") {
+    throw new Error("补充图片重名时应追加递增编号。");
   }
 
   const copiedRelativePath = buildCopiedRelativePath("20260520", relativePath);
