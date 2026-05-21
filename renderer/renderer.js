@@ -62,8 +62,18 @@ const elements = {
 let toastTimer = null;
 
 function fileUrlFromPath(assetPath, cacheKey = "") {
-  const normalized = assetPath.replace(/\\/g, "/");
-  const url = `file://${encodeURI(normalized)}`;
+  const normalized = String(assetPath || "").replace(/\\/g, "/");
+  const encodedPath = normalized
+    .split("/")
+    .map((segment, index) => {
+      if (index === 0 && /^[A-Za-z]:$/.test(segment)) {
+        return segment;
+      }
+
+      return encodeURIComponent(segment);
+    })
+    .join("/");
+  const url = `${normalized.startsWith("/") ? "file://" : "file:///"}${encodedPath}`;
   return cacheKey ? `${url}?v=${encodeURIComponent(cacheKey)}` : url;
 }
 
@@ -298,13 +308,15 @@ function renderLibraryList({ preserveScroll = false } = {}) {
         <input type="checkbox" ${isChecked ? "checked" : ""} />
         <span>${isChecked ? selectionIndex + 1 : ""}</span>
       </label>
-      <img src="${fileUrlFromPath(item.thumbnailPath, item.cacheKey)}" alt="${item.filename}" />
+      <img src="${fileUrlFromPath(item.thumbnailPath, item.cacheKey)}" alt="" />
       <div>
-        <strong>${item.filename}</strong>
+        <strong></strong>
         <span class="muted">${item.width} × ${item.height}</span>
         ${filenameTagHtml}
       </div>
     `;
+    card.querySelector("img").alt = item.filename;
+    card.querySelector("strong").textContent = item.filename;
     const checkbox = card.querySelector('input[type="checkbox"]');
     const checkboxLabel = card.querySelector(".thumbnail-check");
     checkboxLabel.addEventListener("click", (event) => {
