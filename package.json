@@ -16,6 +16,7 @@
     "files": [
       "electron/**/*",
       "renderer/**/*",
+      "shared/**/*",
       "app-assets/**/*",
       "package.json"
     ],

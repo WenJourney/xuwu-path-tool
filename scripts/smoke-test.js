@@ -9,107 +9,44 @@ const {
   readOriginalContentByBarcodeFromExcel
 } = require("../electron/excel-utils");
 const { buildSquareCropRect, resolveSquareCropRect } = require("../electron/export-utils");
+const {
+  buildBatchCopyText: buildBatchCopyTextFromItems,
+  buildCopyRelativePath,
+  buildCopyText: buildCopyTextFromItem,
+  buildPathForItem,
+  getPathWithoutSourceFolder
+} = require("../shared/path-utils");
+const {
+  replaceImageWithSquareCrop,
+  replaceTransparentBackgroundWithWhite
+} = require("../electron/services/image-service");
+const { getUniqueImagePath } = require("../electron/services/quick-save-service");
 
 function buildCombinedPath(prefix, relativePath) {
-  const cleanPrefix = String(prefix || "").trim().replace(/^\/+|\/+$/g, "");
-  return cleanPrefix ? `${cleanPrefix}/${relativePath}` : relativePath;
+  return buildPathForItem({ relativePath }, { pathPrefix: prefix });
 }
 
 function buildCopiedRelativePath(outputFolderName, relativePath) {
-  const outputRelativePath = buildOutputRelativePath(relativePath);
-  return outputFolderName && outputRelativePath ? `${outputFolderName}/${outputRelativePath}` : relativePath;
+  return buildCopyRelativePath({ relativePath }, path.join(path.sep, outputFolderName));
 }
 
 function buildCopyText(prefix, relativePath, appendPipe = false) {
-  const combinedPath = buildCombinedPath(prefix, relativePath);
-  return appendPipe ? `${combinedPath}|` : combinedPath;
+  return buildCopyTextFromItem({ relativePath }, { pathPrefix: prefix, appendPipe });
 }
 
 function buildBatchCopyText(prefix, relativePaths) {
-  return relativePaths.map((relativePath) => buildCombinedPath(prefix, relativePath)).join("|");
+  return buildBatchCopyTextFromItems(
+    relativePaths.map((relativePath) => ({ relativePath })),
+    { pathPrefix: prefix }
+  );
 }
 
 function buildOutputRelativePath(relativePath) {
-  return String(relativePath || "").split("/").slice(1).join("/");
+  return getPathWithoutSourceFolder({ relativePath });
 }
 
 function getThirdFolderName(relativePath) {
   return String(relativePath || "").split("/")[2] || "";
-}
-
-async function replaceImageWithSquareCrop(sourcePath, cropRect) {
-  const metadata = await sharp(sourcePath).metadata();
-  const extension = path.extname(sourcePath).toLowerCase();
-  const tempPath = path.join(path.dirname(sourcePath), `.${path.basename(sourcePath)}.tmp${extension}`);
-  const squareCropRect = resolveSquareCropRect(metadata, cropRect);
-  const pipeline = sharp(sourcePath)
-    .extract({
-      left: squareCropRect.left,
-      top: squareCropRect.top,
-      width: squareCropRect.width,
-      height: squareCropRect.height
-    });
-
-  if (extension === ".png") {
-    await pipeline.png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }).toFile(tempPath);
-  } else if (extension === ".webp") {
-    await pipeline.webp({ quality: 95, lossless: false, smartSubsample: true }).toFile(tempPath);
-  } else {
-    await pipeline.jpeg({ quality: 95, mozjpeg: true, chromaSubsampling: "4:4:4" }).toFile(tempPath);
-  }
-
-  await fs.rename(tempPath, sourcePath);
-}
-
-async function replaceTransparentBackgroundWithWhite(sourcePath) {
-  const firstPixel = await sharp(sourcePath)
-    .ensureAlpha()
-    .extract({
-      left: 0,
-      top: 0,
-      width: 1,
-      height: 1
-    })
-    .raw()
-    .toBuffer();
-
-  if (firstPixel.length < 4 || firstPixel[3] === 255) {
-    return false;
-  }
-
-  const extension = path.extname(sourcePath).toLowerCase();
-  const tempPath = path.join(path.dirname(sourcePath), `.${path.basename(sourcePath)}.transparent.tmp${extension}`);
-  const pipeline = sharp(sourcePath).flatten({
-    background: "#ffffff"
-  });
-
-  if (extension === ".png") {
-    await pipeline.png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }).toFile(tempPath);
-  } else if (extension === ".webp") {
-    await pipeline.webp({ quality: 95, lossless: false, smartSubsample: true }).toFile(tempPath);
-  } else {
-    await pipeline.jpeg({ quality: 95, mozjpeg: true, chromaSubsampling: "4:4:4" }).toFile(tempPath);
-  }
-
-  await fs.rename(tempPath, sourcePath);
-  return true;
-}
-
-async function getUniqueImagePath(targetFolderPath, folderName, extension) {
-  const existingStems = new Set(
-    (await fs.readdir(targetFolderPath, { withFileTypes: true }))
-      .filter((entry) => entry.isFile())
-      .map((entry) => path.parse(entry.name).name)
-  );
-  let index = 0;
-  while (true) {
-    const suffix = index === 0 ? "" : `_${index}`;
-    const candidateStem = `${folderName}${suffix}`;
-    if (!existingStems.has(candidateStem)) {
-      return path.join(targetFolderPath, `${candidateStem}${extension}`);
-    }
-    index += 1;
-  }
 }
 
 async function main() {
@@ -265,8 +202,8 @@ async function main() {
     .png()
     .toFile(transparentPath);
 
-  const changed = await replaceTransparentBackgroundWithWhite(transparentPath);
-  if (!changed) {
+  const transparentResult = await replaceTransparentBackgroundWithWhite(transparentPath);
+  if (!transparentResult.changed) {
     throw new Error("左上角透明的图片导出前应被白底覆盖。");
   }
 

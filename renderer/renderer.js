@@ -61,6 +61,16 @@ const elements = {
 
 let toastTimer = null;
 
+const {
+  buildBatchCopyText: buildBatchCopyTextFromItems,
+  buildCopyText: buildCopyTextFromItem,
+  buildOutputItems,
+  buildPathForItem: buildPathForItemFromItem,
+  sanitizePrefixInput
+} = window.XuwuPathUtils;
+const { extractBarcodeFromFilename, getFilenameTag } = window.XuwuFilenameUtils;
+const { buildSquareCropRect } = window.XuwuCropUtils;
+
 function fileUrlFromPath(assetPath, cacheKey = "") {
   const normalized = String(assetPath || "").replace(/\\/g, "/");
   const encodedPath = normalized
@@ -107,10 +117,6 @@ function isMissingImageError(error) {
   return message.includes("图片文件不存在") || message.includes("Input file is missing") || message.includes("ENOENT");
 }
 
-function sanitizePrefixInput(value) {
-  return String(value || "").trim().replace(/^\/+|\/+$/g, "");
-}
-
 function buildCombinedPath() {
   if (!state.selectedItem) {
     return "";
@@ -119,43 +125,26 @@ function buildCombinedPath() {
   return buildPathForItem(state.selectedItem);
 }
 
-function getOutputFolderName() {
-  return String(state.outputFolderPath || "")
-    .split(/[\\/]+/)
-    .filter(Boolean)
-    .pop() || "";
-}
-
-function getPathWithoutSourceFolder(item) {
-  return String(item?.relativePath || "").split("/").slice(1).join("/");
-}
-
-function buildCopyRelativePath(item) {
-  const outputFolderName = getOutputFolderName();
-  const exportedRelativePath = getPathWithoutSourceFolder(item);
-  return outputFolderName && exportedRelativePath ? `${outputFolderName}/${exportedRelativePath}` : item.relativePath;
-}
-
 function buildPathForItem(item) {
-  const prefix = sanitizePrefixInput(elements.pathPrefixInput.value);
-  const relativePath = buildCopyRelativePath(item);
-  return prefix ? `${prefix}/${relativePath}` : relativePath;
+  return buildPathForItemFromItem(item, {
+    pathPrefix: elements.pathPrefixInput.value,
+    outputFolderPath: state.outputFolderPath
+  });
 }
 
 function buildCopyText({ appendPipe = false } = {}) {
-  const combinedPath = buildCombinedPath();
-  return appendPipe ? `${combinedPath}|` : combinedPath;
+  return buildCopyTextFromItem(state.selectedItem, {
+    appendPipe,
+    pathPrefix: elements.pathPrefixInput.value,
+    outputFolderPath: state.outputFolderPath
+  });
 }
 
 function buildBatchCopyText() {
-  return getSelectedItems().map(buildPathForItem).join("|");
-}
-
-function buildOutputItems(items) {
-  return items.map((item) => ({
-    sourcePath: item.assetPath,
-    relativePath: getPathWithoutSourceFolder(item)
-  }));
+  return buildBatchCopyTextFromItems(getSelectedItems(), {
+    pathPrefix: elements.pathPrefixInput.value,
+    outputFolderPath: state.outputFolderPath
+  });
 }
 
 async function copyItemsToOutputFolder(items) {
@@ -212,11 +201,6 @@ function renderSelectionSummary() {
   elements.selectionSummary.textContent = `已选 ${state.selectedOrder.length} 个`;
 }
 
-function extractBarcodeFromFilename(filename) {
-  const match = String(filename || "").match(/\d{13}/);
-  return match ? match[0] : "";
-}
-
 function getOriginalContentForItem(item) {
   const barcode = extractBarcodeFromFilename(item?.filename);
   return barcode ? state.originalContentByBarcode[barcode] || "" : "";
@@ -229,18 +213,6 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-function getFilenameTag(filename) {
-  const baseName = String(filename || "").replace(/\.[^.]+$/, "");
-  const lastUnderscoreIndex = baseName.lastIndexOf("_");
-  if (lastUnderscoreIndex <= 0) {
-    return "";
-  }
-
-  const beforeLastUnderscore = baseName.slice(0, lastUnderscoreIndex);
-  const previousUnderscoreIndex = beforeLastUnderscore.lastIndexOf("_");
-  return beforeLastUnderscore.slice(previousUnderscoreIndex + 1).trim();
 }
 
 function renderPreviewFilenameTag() {
@@ -508,33 +480,7 @@ function getSquareCropRect() {
     return null;
   }
 
-  const { width, height } = state.selectedDimensions;
-  if (width === height) {
-    return {
-      left: 0,
-      top: 0,
-      width,
-      height
-    };
-  }
-
-  if (width > height) {
-    const maxOffset = width - height;
-    return {
-      left: Math.round((state.cropOffset / 100) * maxOffset),
-      top: 0,
-      width: height,
-      height
-    };
-  }
-
-  const maxOffset = height - width;
-  return {
-    left: 0,
-    top: Math.round((state.cropOffset / 100) * maxOffset),
-    width,
-    height: width
-  };
+  return buildSquareCropRect(state.selectedDimensions, state.cropOffset);
 }
 
 function getCropViewportSize() {
