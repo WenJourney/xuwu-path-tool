@@ -1,65 +1,5 @@
-const state = {
-  folderItems: [],
-  filteredItems: [],
-  selectedItem: null,
-  selectedDimensions: null,
-  selectedOrder: [],
-  selectedFolderPath: "",
-  selectedFolderName: "",
-  outputFolderPath: "",
-  pathPrefix: "",
-  originalContentByBarcode: {},
-  contentExcelFileName: "",
-  cropOffset: 0,
-  cropAdjusted: false,
-  selectedHasTransparentFirstPixel: false,
-  whitePreviewEnabled: false,
-  selectedQuickFolderPath: "",
-  pendingQuickImages: []
-};
-
-const elements = {
-  searchInput: document.getElementById("searchInput"),
-  selectionSummary: document.getElementById("selectionSummary"),
-  libraryList: document.getElementById("libraryList"),
-  selectFolderButton: document.getElementById("selectFolderButton"),
-  importContentExcelButton: document.getElementById("importContentExcelButton"),
-  openQuickSaveButton: document.getElementById("openQuickSaveButton"),
-  previewPanel: document.getElementById("previewPanel"),
-  previewFilenameTagRow: document.getElementById("previewFilenameTagRow"),
-  previewOriginalText: document.getElementById("previewOriginalText"),
-  imageMeta: document.getElementById("imageMeta"),
-  emptyState: document.getElementById("emptyState"),
-  editorSection: document.getElementById("editorSection"),
-  whitePreviewButton: document.getElementById("whitePreviewButton"),
-  previewImage: document.getElementById("previewImage"),
-  previewFrame: document.querySelector(".preview-frame"),
-  cropViewport: document.getElementById("cropViewport"),
-  cropControlPanel: document.getElementById("cropControlPanel"),
-  cropSlider: document.getElementById("cropSlider"),
-  sliderLabel: document.getElementById("sliderLabel"),
-  pathPrefixInput: document.getElementById("pathPrefixInput"),
-  selectedFolderLabel: document.getElementById("selectedFolderLabel"),
-  outputFolderInput: document.getElementById("outputFolderInput"),
-  selectOutputFolderButton: document.getElementById("selectOutputFolderButton"),
-  pathPreviewText: document.getElementById("pathPreviewText"),
-  clearFolderButton: document.getElementById("clearFolderButton"),
-  clearSelectionButton: document.getElementById("clearSelectionButton"),
-  copyPathButton: document.getElementById("copyPathButton"),
-  copySubPathButton: document.getElementById("copySubPathButton"),
-  statusMessage: document.getElementById("statusMessage"),
-  toast: document.getElementById("toast"),
-  quickSaveModal: document.getElementById("quickSaveModal"),
-  closeQuickSaveButton: document.getElementById("closeQuickSaveButton"),
-  quickFolderSearchInput: document.getElementById("quickFolderSearchInput"),
-  quickFolderList: document.getElementById("quickFolderList"),
-  quickPendingCount: document.getElementById("quickPendingCount"),
-  quickPendingList: document.getElementById("quickPendingList"),
-  quickSaveStatus: document.getElementById("quickSaveStatus"),
-  saveQuickImagesButton: document.getElementById("saveQuickImagesButton")
-};
-
-let toastTimer = null;
+const state = window.XuwuState;
+const elements = window.XuwuElements;
 
 const {
   buildBatchCopyText: buildBatchCopyTextFromItems,
@@ -70,52 +10,52 @@ const {
 } = window.XuwuPathUtils;
 const { extractBarcodeFromFilename, getFilenameTag } = window.XuwuFilenameUtils;
 const { buildSquareCropRect } = window.XuwuCropUtils;
-
-function fileUrlFromPath(assetPath, cacheKey = "") {
-  const normalized = String(assetPath || "").replace(/\\/g, "/");
-  const encodedPath = normalized
-    .split("/")
-    .map((segment, index) => {
-      if (index === 0 && /^[A-Za-z]:$/.test(segment)) {
-        return segment;
-      }
-
-      return encodeURIComponent(segment);
-    })
-    .join("/");
-  const url = `${normalized.startsWith("/") ? "file://" : "file:///"}${encodedPath}`;
-  return cacheKey ? `${url}?v=${encodeURIComponent(cacheKey)}` : url;
-}
-
-function setStatus(message, isError = false) {
-  elements.statusMessage.textContent = message;
-  elements.statusMessage.style.color = isError ? "#a6391f" : "";
-}
-
-function showToast(message) {
-  if (toastTimer) {
-    window.clearTimeout(toastTimer);
-  }
-
-  elements.toast.textContent = message;
-  elements.toast.classList.remove("hidden");
-
-  toastTimer = window.setTimeout(() => {
-    elements.toast.classList.add("hidden");
-  }, 2200);
-}
-
-function getReadableErrorMessage(error, fallback) {
-  const message = String(error?.message || fallback || "操作失败。");
-  return message
-    .replace(/^Error invoking remote method '[^']+': Error:\s*/i, "")
-    .replace(/^Error invoking remote method '[^']+':\s*/i, "");
-}
-
-function isMissingImageError(error) {
-  const message = String(error?.message || "");
-  return message.includes("图片文件不存在") || message.includes("Input file is missing") || message.includes("ENOENT");
-}
+const {
+  escapeHtml,
+  fileUrlFromPath,
+  getReadableErrorMessage,
+  isMissingImageError
+} = window.XuwuUiHelpers;
+const { setStatus, showToast } = window.XuwuUiHelpers.createStatusHelpers(elements);
+const libraryFeature = window.XuwuLibraryFeature.createLibraryFeature({
+  elements,
+  escapeHtml,
+  fileUrlFromPath,
+  getFilenameTag,
+  getSelectionIndex,
+  onSelectItem: selectItem,
+  onToggleSelection: toggleItemSelection,
+  state
+});
+const { filterLibrary, renderLibraryList, updateLibrarySelection } = libraryFeature;
+const quickSaveFeature = window.XuwuQuickSaveFeature.createQuickSaveFeature({
+  elements,
+  escapeHtml,
+  fileUrlFromPath,
+  state
+});
+const {
+  closeQuickSaveModal,
+  openQuickSaveModal,
+  renderQuickFolderList,
+  renderQuickPendingList
+} = quickSaveFeature;
+const previewFeature = window.XuwuPreviewFeature.createPreviewFeature({
+  buildSquareCropRect,
+  elements,
+  escapeHtml,
+  fileUrlFromPath,
+  getFilenameTag,
+  getOriginalContentForItem,
+  state
+});
+const {
+  getSquareCropRect,
+  renderPreview,
+  renderPreviewHeaderInfo,
+  renderPreviewOriginalContent,
+  renderWhitePreviewState
+} = previewFeature;
 
 function buildCombinedPath() {
   if (!state.selectedItem) {
@@ -170,29 +110,6 @@ function getSelectedItems() {
     .filter(Boolean);
 }
 
-function getThirdLevelFolders() {
-  const foldersByPath = new Map();
-
-  for (const item of state.folderItems) {
-    const parts = item.relativePath.split("/");
-    if (parts.length < 4) {
-      continue;
-    }
-
-    const folderParts = parts.slice(0, 3);
-    const relativePath = folderParts.join("/");
-    if (!foldersByPath.has(relativePath)) {
-      foldersByPath.set(relativePath, {
-        name: folderParts[2],
-        secondLevelName: folderParts[1],
-        relativePath
-      });
-    }
-  }
-
-  return [...foldersByPath.values()].sort((a, b) => a.relativePath.localeCompare(b.relativePath, "zh-CN"));
-}
-
 function getSelectionIndex(itemId) {
   return state.selectedOrder.indexOf(itemId);
 }
@@ -204,214 +121,6 @@ function renderSelectionSummary() {
 function getOriginalContentForItem(item) {
   const barcode = extractBarcodeFromFilename(item?.filename);
   return barcode ? state.originalContentByBarcode[barcode] || "" : "";
-}
-
-function escapeHtml(value) {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function renderPreviewFilenameTag() {
-  const filenameTag = getFilenameTag(state.selectedItem?.filename);
-  elements.previewFilenameTagRow.innerHTML = filenameTag
-    ? `<span class="preview-filename-tag">${escapeHtml(filenameTag)}</span>`
-    : "";
-  elements.previewFilenameTagRow.classList.toggle("hidden", !filenameTag);
-}
-
-function renderPreviewOriginalContent() {
-  const originalContent = getOriginalContentForItem(state.selectedItem);
-  elements.previewOriginalText.textContent = originalContent;
-  elements.previewOriginalText.classList.toggle("hidden", !originalContent);
-}
-
-function renderPreviewHeaderInfo() {
-  renderPreviewFilenameTag();
-  renderPreviewOriginalContent();
-}
-
-function renderWhitePreviewState() {
-  elements.whitePreviewButton.classList.toggle("hidden", !state.selectedHasTransparentFirstPixel);
-  elements.whitePreviewButton.textContent = state.whitePreviewEnabled ? "关闭白底预览" : "预览白底图效果";
-  elements.cropViewport.classList.toggle(
-    "white-background-preview",
-    state.selectedHasTransparentFirstPixel && state.whitePreviewEnabled
-  );
-}
-
-function renderLibraryList({ preserveScroll = false } = {}) {
-  const previousScrollTop = preserveScroll ? elements.libraryList.scrollTop : 0;
-  elements.libraryList.innerHTML = "";
-
-  if (!state.selectedFolderPath) {
-    const empty = document.createElement("p");
-    empty.className = "muted";
-    empty.textContent = "请选择图片文件夹。";
-    elements.libraryList.appendChild(empty);
-    return;
-  }
-
-  if (state.filteredItems.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "muted";
-    empty.textContent = "没有匹配结果。";
-    elements.libraryList.appendChild(empty);
-    return;
-  }
-
-  for (const item of state.filteredItems) {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.dataset.itemId = item.id;
-    const selectionIndex = getSelectionIndex(item.id);
-    const isChecked = selectionIndex !== -1;
-    card.className = `library-card${state.selectedItem?.id === item.id ? " selected" : ""}${isChecked ? " checked" : ""}`;
-    const filenameTag = getFilenameTag(item.filename);
-    const filenameTagHtml = filenameTag
-      ? `<span class="thumbnail-filename-tag">${escapeHtml(filenameTag)}</span>`
-      : "";
-
-    card.innerHTML = `
-      <label class="thumbnail-check" aria-label="选择图片">
-        <input type="checkbox" ${isChecked ? "checked" : ""} />
-        <span>${isChecked ? selectionIndex + 1 : ""}</span>
-      </label>
-      <img src="${fileUrlFromPath(item.thumbnailPath, item.cacheKey)}" alt="" />
-      <div>
-        <strong></strong>
-        <span class="thumbnail-meta-row">
-          <span class="muted">${item.width} × ${item.height}</span>
-          ${filenameTagHtml}
-        </span>
-      </div>
-    `;
-    card.querySelector("img").alt = item.filename;
-    card.querySelector("strong").textContent = item.filename;
-    const checkbox = card.querySelector('input[type="checkbox"]');
-    const checkboxLabel = card.querySelector(".thumbnail-check");
-    checkboxLabel.addEventListener("click", (event) => {
-      event.stopPropagation();
-    });
-    checkbox.addEventListener("click", (event) => {
-      event.stopPropagation();
-    });
-    checkbox.addEventListener("change", (event) => {
-      event.stopPropagation();
-      toggleItemSelection(item.id, event.target.checked);
-    });
-    card.addEventListener("click", () => {
-      selectItem(item);
-    });
-    elements.libraryList.appendChild(card);
-  }
-  elements.libraryList.scrollTop = previousScrollTop;
-}
-
-function renderQuickFolderList() {
-  const query = elements.quickFolderSearchInput.value.trim().toLowerCase();
-  const folders = getThirdLevelFolders().filter((folder) => {
-    if (!query) {
-      return true;
-    }
-
-    return (
-      folder.name.toLowerCase().includes(query) ||
-      folder.secondLevelName.toLowerCase().includes(query) ||
-      folder.relativePath.toLowerCase().includes(query)
-    );
-  });
-
-  elements.quickFolderList.innerHTML = "";
-  if (!state.selectedFolderPath) {
-    elements.quickFolderList.innerHTML = '<p class="muted">请先选择图片文件夹。</p>';
-    return;
-  }
-
-  if (folders.length === 0) {
-    elements.quickFolderList.innerHTML = '<p class="muted">没有匹配的三级文件夹。</p>';
-    return;
-  }
-
-  for (const folder of folders) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `quick-folder-option${state.selectedQuickFolderPath === folder.relativePath ? " selected" : ""}`;
-    button.innerHTML = `
-      <strong>${escapeHtml(folder.name)}</strong>
-      <span>${escapeHtml(folder.secondLevelName)}</span>
-    `;
-    button.addEventListener("click", () => {
-      state.selectedQuickFolderPath = folder.relativePath;
-      elements.quickSaveStatus.textContent = `已选择：${folder.name}`;
-      renderQuickFolderList();
-    });
-    elements.quickFolderList.appendChild(button);
-  }
-}
-
-function renderQuickPendingList() {
-  elements.quickPendingCount.textContent = `${state.pendingQuickImages.length} 张`;
-  elements.quickPendingList.innerHTML = "";
-
-  if (state.pendingQuickImages.length === 0) {
-    elements.quickPendingList.innerHTML = '<p class="muted">拖入一张或多张图片</p>';
-    elements.saveQuickImagesButton.disabled = true;
-    return;
-  }
-
-  elements.saveQuickImagesButton.disabled = false;
-  state.pendingQuickImages.forEach((image, index) => {
-    const card = document.createElement("div");
-    card.className = "quick-pending-card";
-    card.innerHTML = `
-      <img src="${fileUrlFromPath(image.path)}" alt="${escapeHtml(image.name)}" />
-      <span>${escapeHtml(image.name)}</span>
-      <button type="button" aria-label="删除 ${escapeHtml(image.name)}">删除</button>
-    `;
-    card.querySelector("button").addEventListener("click", () => {
-      state.pendingQuickImages.splice(index, 1);
-      renderQuickPendingList();
-    });
-    elements.quickPendingList.appendChild(card);
-  });
-}
-
-function openQuickSaveModal() {
-  state.selectedQuickFolderPath = "";
-  state.pendingQuickImages = [];
-  elements.quickSaveStatus.textContent = "";
-  elements.quickFolderSearchInput.value = "";
-  renderQuickFolderList();
-  renderQuickPendingList();
-  elements.quickSaveModal.classList.remove("hidden");
-  elements.quickFolderSearchInput.focus();
-}
-
-function closeQuickSaveModal() {
-  elements.quickSaveModal.classList.add("hidden");
-  elements.quickPendingList.classList.remove("drag-active");
-  state.pendingQuickImages = [];
-  renderQuickPendingList();
-}
-
-function updateLibrarySelection() {
-  for (const card of elements.libraryList.querySelectorAll(".library-card")) {
-    const selectionIndex = getSelectionIndex(card.dataset.itemId);
-    const checkbox = card.querySelector('input[type="checkbox"]');
-    const number = card.querySelector(".thumbnail-check span");
-    card.classList.toggle("selected", card.dataset.itemId === state.selectedItem?.id);
-    card.classList.toggle("checked", selectionIndex !== -1);
-    if (checkbox) {
-      checkbox.checked = selectionIndex !== -1;
-    }
-    if (number) {
-      number.textContent = selectionIndex !== -1 ? String(selectionIndex + 1) : "";
-    }
-  }
 }
 
 function toggleItemSelection(itemId, checked) {
@@ -461,91 +170,6 @@ function updateItemAfterFileChange(item, dimensions) {
       width: dimensions.width,
       height: dimensions.height
     };
-  }
-}
-
-function filterLibrary(query, { preserveScroll = false } = {}) {
-  const normalized = query.trim().toLowerCase();
-  state.filteredItems = state.folderItems.filter((item) => {
-    if (!normalized) {
-      return true;
-    }
-    return item.filename.toLowerCase().includes(normalized) || item.relativePath.toLowerCase().includes(normalized);
-  });
-  renderLibraryList({ preserveScroll });
-}
-
-function getSquareCropRect() {
-  if (!state.selectedDimensions) {
-    return null;
-  }
-
-  return buildSquareCropRect(state.selectedDimensions, state.cropOffset);
-}
-
-function getCropViewportSize() {
-  const maxSize = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue("--preview-box"));
-  const frameRect = elements.previewFrame.getBoundingClientRect();
-  const frameStyle = window.getComputedStyle(elements.previewFrame);
-  const horizontalPadding = parseFloat(frameStyle.paddingLeft) + parseFloat(frameStyle.paddingRight);
-  const verticalPadding = parseFloat(frameStyle.paddingTop) + parseFloat(frameStyle.paddingBottom);
-  const availableWidth = frameRect.width - horizontalPadding;
-  const availableHeight = frameRect.height - verticalPadding;
-  const size = Math.floor(Math.min(availableWidth, availableHeight, maxSize));
-
-  return Math.max(1, size);
-}
-
-function updateCropViewportSize() {
-  const viewportSize = getCropViewportSize();
-  elements.cropViewport.style.width = `${viewportSize}px`;
-  elements.cropViewport.style.height = `${viewportSize}px`;
-  return viewportSize;
-}
-
-function renderPreview() {
-  if (!state.selectedItem || !state.selectedDimensions) {
-    return;
-  }
-
-  const { width, height } = state.selectedDimensions;
-  const viewportSize = updateCropViewportSize();
-  elements.previewImage.src = fileUrlFromPath(state.selectedItem.assetPath, state.selectedItem.cacheKey);
-  elements.cropViewport.classList.toggle("crop-required", width !== height && !state.cropAdjusted);
-
-  if (width === height) {
-    elements.cropControlPanel.classList.add("inactive");
-    elements.previewImage.style.width = `${viewportSize}px`;
-    elements.previewImage.style.height = `${viewportSize}px`;
-    elements.previewImage.style.left = "0px";
-    elements.previewImage.style.top = "0px";
-    return;
-  }
-
-  elements.cropControlPanel.classList.remove("inactive");
-
-  if (width > height) {
-    const scale = viewportSize / height;
-    const renderedWidth = width * scale;
-    const overflow = renderedWidth - viewportSize;
-    const offsetPx = (state.cropOffset / 100) * overflow;
-
-    elements.sliderLabel.textContent = "左右调整裁剪位置";
-    elements.previewImage.style.height = `${viewportSize}px`;
-    elements.previewImage.style.width = `${renderedWidth}px`;
-    elements.previewImage.style.left = `${-offsetPx}px`;
-    elements.previewImage.style.top = "0px";
-  } else {
-    const scale = viewportSize / width;
-    const renderedHeight = height * scale;
-    const overflow = renderedHeight - viewportSize;
-    const offsetPx = (state.cropOffset / 100) * overflow;
-
-    elements.sliderLabel.textContent = "上下调整裁剪位置";
-    elements.previewImage.style.width = `${viewportSize}px`;
-    elements.previewImage.style.height = `${renderedHeight}px`;
-    elements.previewImage.style.left = "0px";
-    elements.previewImage.style.top = `${-offsetPx}px`;
   }
 }
 
