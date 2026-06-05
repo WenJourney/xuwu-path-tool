@@ -1,10 +1,12 @@
-(function initQuickSaveFeature(globalScope) {
-  function createQuickSaveFeature({
-    elements,
-    escapeHtml,
-    fileUrlFromPath,
-    state
-  }) {
+export function createQuickSaveFeature({
+  elements,
+  escapeHtml,
+  fileUrlFromPath,
+  getReadableErrorMessage,
+  onCurrentFolderRefresh,
+  showToast,
+  state
+}) {
     function getThirdLevelFolders() {
       const foldersByPath = new Map();
 
@@ -115,15 +117,47 @@
       renderQuickPendingList();
     }
 
-    return {
-      closeQuickSaveModal,
-      openQuickSaveModal,
-      renderQuickFolderList,
-      renderQuickPendingList
-    };
-  }
+    async function saveQuickImages() {
+      try {
+        if (!state.selectedFolderPath) {
+          window.alert("请先选择图片文件夹。");
+          return;
+        }
 
-  globalScope.XuwuQuickSaveFeature = {
-    createQuickSaveFeature
+        if (!state.selectedQuickFolderPath) {
+          window.alert("请先选择一个三级文件夹。");
+          return;
+        }
+
+        if (state.pendingQuickImages.length === 0) {
+          window.alert("请先拖入图片。");
+          return;
+        }
+
+        elements.saveQuickImagesButton.disabled = true;
+        const result = await window.desktopAPI.saveDraggedToThirdFolder({
+          sourcePaths: state.pendingQuickImages.map((image) => image.path),
+          rootFolderPath: state.selectedFolderPath,
+          targetRelativeFolderPath: state.selectedQuickFolderPath
+        });
+
+        state.pendingQuickImages = [];
+        renderQuickPendingList();
+        elements.quickSaveStatus.textContent = `已保存 ${result.savedCount} 张图片。`;
+        await onCurrentFolderRefresh();
+        renderQuickFolderList();
+        showToast(`已保存 ${result.savedCount} 张图片`);
+      } catch (error) {
+        elements.quickSaveStatus.textContent = getReadableErrorMessage(error, "保存图片失败。");
+        renderQuickPendingList();
+      }
+    }
+
+  return {
+    closeQuickSaveModal,
+    openQuickSaveModal,
+    renderQuickFolderList,
+    renderQuickPendingList,
+    saveQuickImages
   };
-})(window);
+}

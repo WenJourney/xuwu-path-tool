@@ -1,15 +1,14 @@
-(function initDataLoaderFeature(globalScope) {
-  function createDataLoaderFeature({
-    elements,
-    filterLibrary,
-    onFolderData,
-    renderPreviewOriginalContent,
-    setStatus,
-    state
-  }) {
+export function createDataLoaderFeature({
+  elements,
+  filterLibrary,
+  onFolderData,
+  renderPreviewOriginalContent,
+  setStatus,
+  state
+}) {
     async function bootstrap() {
       try {
-        const data = await globalScope.desktopAPI.bootstrap();
+        const data = await window.desktopAPI.bootstrap();
         state.pathPrefix = data.config.pathPrefix || "";
         state.originalContentByBarcode = data.config.originalContentByBarcode || {};
         state.contentExcelFileName = data.config.contentExcelFileName || "";
@@ -26,7 +25,7 @@
     async function selectImageFolder() {
       try {
         setStatus("正在读取文件夹...");
-        const result = await globalScope.desktopAPI.selectImageFolder();
+        const result = await window.desktopAPI.selectImageFolder();
         if (result.canceled) {
           setStatus("");
           return;
@@ -41,7 +40,7 @@
     async function scanFolderPath(folderPath) {
       try {
         setStatus("正在读取文件夹...");
-        const result = await globalScope.desktopAPI.scanFolderPath(folderPath);
+        const result = await window.desktopAPI.scanFolderPath(folderPath);
         onFolderData(result.folderPath, result.folderName, result.items || []);
         setStatus(`已读取 ${result.items.length} 张图片。`);
       } catch (error) {
@@ -55,7 +54,7 @@
       }
 
       const query = preserveQuery ? elements.searchInput.value : "";
-      const result = await globalScope.desktopAPI.scanFolderPath(state.selectedFolderPath);
+      const result = await window.desktopAPI.scanFolderPath(state.selectedFolderPath);
       onFolderData(result.folderPath, result.folderName, result.items || []);
       elements.searchInput.value = query;
       if (query) {
@@ -66,7 +65,7 @@
     async function importContentExcel() {
       try {
         setStatus("正在读取内容 Excel...");
-        const result = await globalScope.desktopAPI.selectContentExcel();
+        const result = await window.desktopAPI.selectContentExcel();
         if (result.canceled) {
           setStatus("");
           return;
@@ -82,16 +81,11 @@
       }
     }
 
-    return {
-      bootstrap,
-      importContentExcel,
-      refreshCurrentFolder,
-      scanFolderPath,
-      selectImageFolder
-    };
-  }
-
-  globalScope.XuwuDataLoaderFeature = {
-    createDataLoaderFeature
+  return {
+    bootstrap,
+    importContentExcel,
+    refreshCurrentFolder,
+    scanFolderPath,
+    selectImageFolder
   };
-})(window);
+}

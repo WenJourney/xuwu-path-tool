@@ -1,22 +1,63 @@
-const state = window.XuwuState;
-const elements = window.XuwuElements;
-
-const { extractBarcodeFromFilename, getFilenameTag } = window.XuwuFilenameUtils;
-const { buildSquareCropRect } = window.XuwuCropUtils;
-const {
+import { buildSquareCropRect } from "../shared/crop-utils.mjs";
+import { getFilenameTag } from "../shared/filename-utils.mjs";
+import { elements } from "./elements.js";
+import { state } from "./state.js";
+import { registerAppEvents } from "./app-events.js";
+import {
+  createStatusHelpers,
   escapeHtml,
   fileUrlFromPath,
   getReadableErrorMessage,
   isMissingImageError
-} = window.XuwuUiHelpers;
-const { setStatus, showToast } = window.XuwuUiHelpers.createStatusHelpers(elements);
+} from "./ui-helpers.js";
+import { createDataLoaderFeature } from "./features/data-loader.js";
+import { createFolderDataFeature } from "./features/folder-data.js";
+import { createImageEditorFeature } from "./features/image-editor.js";
+import { createImageSelectionFeature } from "./features/image-selection.js";
+import { createLibraryFeature } from "./features/library.js";
+import { createPathExportFeature } from "./features/path-export.js";
+import { createPreviewFeature } from "./features/preview.js";
+import { createQuickSaveFeature } from "./features/quick-save.js";
+import { createSelectionFeature } from "./features/selection.js";
+
+window.addEventListener("error", (event) => {
+  window.desktopAPI.writeDebugLog({
+    error: {
+      column: event.colno,
+      filename: event.filename,
+      line: event.lineno,
+      message: event.message,
+      stack: event.error?.stack
+    },
+    source: "renderer-window-error"
+  }).catch(() => {});
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  const reason = event.reason;
+  window.desktopAPI.writeDebugLog({
+    error: {
+      message: reason?.message || String(reason),
+      name: reason?.name,
+      stack: reason?.stack
+    },
+    source: "renderer-unhandled-rejection"
+  }).catch(() => {});
+});
+
+const { setStatus, showToast } = createStatusHelpers(elements);
 let updateActionState = () => {};
 let updateLibrarySelection = () => {};
 let renderLibraryList = () => {};
 let renderSelectionSummary = () => {};
 let renderWhitePreviewState = () => {};
 let renderPathPreview = () => {};
-const selectionFeature = window.XuwuSelectionFeature.createSelectionFeature({
+let renderPreview = () => {};
+let renderPreviewHeaderInfo = () => {};
+let refreshCurrentFolder = async () => {};
+let setFolderData = () => {};
+let getCropTransform = () => null;
+const selectionFeature = createSelectionFeature({
   elements,
   onActionStateChange: () => updateActionState(),
   onLibrarySelectionChange: () => updateLibrarySelection(),
@@ -28,7 +69,32 @@ const {
   getSelectionIndex,
   toggleItemSelection
 } = selectionFeature;
-const libraryFeature = window.XuwuLibraryFeature.createLibraryFeature({
+const imageEditorFeature = createImageEditorFeature({
+  elements,
+  getReadableErrorMessage,
+  onActionStateChange: () => updateActionState(),
+  onPreviewRender: () => renderPreview(),
+  setStatus,
+  state
+});
+getCropTransform = imageEditorFeature.getCropTransform;
+const imageSelectionFeature = createImageSelectionFeature({
+  elements,
+  filterLibrary: (query) => filterLibrary(query),
+  getReadableErrorMessage,
+  isMissingImageError,
+  onActionStateChange: () => updateActionState(),
+  onFolderData: (...args) => setFolderData(...args),
+  onLibrarySelectionChange: () => updateLibrarySelection(),
+  onPreviewHeaderRender: () => renderPreviewHeaderInfo(),
+  onPreviewRender: () => renderPreview(),
+  onResetEditor: imageEditorFeature.resetEditorState,
+  onWhitePreviewRender: () => renderWhitePreviewState(),
+  setStatus,
+  state
+});
+const { getOriginalContentForItem, selectItem } = imageSelectionFeature;
+const libraryFeature = createLibraryFeature({
   elements,
   escapeHtml,
   fileUrlFromPath,
@@ -41,53 +107,67 @@ const libraryFeature = window.XuwuLibraryFeature.createLibraryFeature({
 const { filterLibrary } = libraryFeature;
 renderLibraryList = libraryFeature.renderLibraryList;
 updateLibrarySelection = libraryFeature.updateLibrarySelection;
-const quickSaveFeature = window.XuwuQuickSaveFeature.createQuickSaveFeature({
+const quickSaveFeature = createQuickSaveFeature({
   elements,
   escapeHtml,
   fileUrlFromPath,
+  getReadableErrorMessage,
+  onCurrentFolderRefresh: () => refreshCurrentFolder(),
+  showToast,
   state
 });
 const {
   closeQuickSaveModal,
   openQuickSaveModal,
   renderQuickFolderList,
-  renderQuickPendingList
+  renderQuickPendingList,
+  saveQuickImages
 } = quickSaveFeature;
-const previewFeature = window.XuwuPreviewFeature.createPreviewFeature({
+const previewFeature = createPreviewFeature({
   buildSquareCropRect,
   elements,
   escapeHtml,
   fileUrlFromPath,
+  getRenderedImageRect: imageEditorFeature.getRenderedImageRect,
+  getRenderedOverlayRect: imageEditorFeature.getRenderedOverlayRect,
   getFilenameTag,
   getOriginalContentForItem,
   state
 });
 const {
   getSquareCropRect,
-  renderPreview,
-  renderPreviewHeaderInfo,
+  renderPreview: renderPreviewFromFeature,
+  renderPreviewHeaderInfo: renderPreviewHeaderInfoFromFeature,
+  preloadSelectedPreviewImage,
   renderPreviewOriginalContent
 } = previewFeature;
+renderPreview = renderPreviewFromFeature;
+renderPreviewHeaderInfo = renderPreviewHeaderInfoFromFeature;
 renderWhitePreviewState = previewFeature.renderWhitePreviewState;
-const folderDataFeature = window.XuwuFolderDataFeature.createFolderDataFeature({
+const folderDataFeature = createFolderDataFeature({
   elements,
   onActionStateChange: () => updateActionState(),
   onRenderLibrary: () => renderLibraryList(),
   onRenderSelectionSummary: () => renderSelectionSummary(),
   onRenderWhitePreview: () => renderWhitePreviewState(),
+  onResetEditor: imageEditorFeature.resetEditorState,
   state
 });
-const { setFolderData, updateItemAfterFileChange } = folderDataFeature;
+const { updateItemAfterFileChange } = folderDataFeature;
+setFolderData = folderDataFeature.setFolderData;
 renderSelectionSummary = selectionFeature.renderSelectionSummary;
-const pathExportFeature = window.XuwuPathExportFeature.createPathExportFeature({
+const pathExportFeature = createPathExportFeature({
   clearSelectedItems,
   elements,
   filterLibrary,
   getReadableErrorMessage,
   getSelectedItems,
   getSelectionIndex,
+  getCropTransform,
+  normalizeCommittedCropState: imageEditorFeature.normalizeCommittedCropState,
   getSquareCropRect,
   onItemFileChange: updateItemAfterFileChange,
+  preloadSelectedPreviewImage,
   renderPreview,
   renderWhitePreviewState,
   selectItem,
@@ -98,7 +178,7 @@ const pathExportFeature = window.XuwuPathExportFeature.createPathExportFeature({
 const { copyCurrentPath, selectOutputFolder } = pathExportFeature;
 renderPathPreview = pathExportFeature.renderPathPreview;
 updateActionState = pathExportFeature.updateActionState;
-const dataLoaderFeature = window.XuwuDataLoaderFeature.createDataLoaderFeature({
+const dataLoaderFeature = createDataLoaderFeature({
   elements,
   filterLibrary,
   onFolderData: setFolderData,
@@ -109,90 +189,13 @@ const dataLoaderFeature = window.XuwuDataLoaderFeature.createDataLoaderFeature({
 const {
   bootstrap,
   importContentExcel,
-  refreshCurrentFolder,
+  refreshCurrentFolder: refreshCurrentFolderFromFeature,
   scanFolderPath,
   selectImageFolder
 } = dataLoaderFeature;
+refreshCurrentFolder = refreshCurrentFolderFromFeature;
 
-function getOriginalContentForItem(item) {
-  const barcode = extractBarcodeFromFilename(item?.filename);
-  return barcode ? state.originalContentByBarcode[barcode] || "" : "";
-}
-
-async function selectItem(item) {
-  try {
-    setStatus("");
-    state.selectedItem = item;
-    state.cropOffset = 50;
-    state.cropAdjusted = false;
-    state.selectedHasTransparentFirstPixel = false;
-    state.whitePreviewEnabled = false;
-    state.selectedDimensions = await window.desktopAPI.probeImage(item.assetPath);
-    state.selectedHasTransparentFirstPixel = await window.desktopAPI.hasTransparentFirstPixel(item.assetPath);
-
-    elements.imageMeta.textContent = item.filename;
-    renderPreviewHeaderInfo();
-    renderWhitePreviewState();
-    elements.emptyState.classList.add("hidden");
-    elements.editorSection.classList.remove("hidden");
-    elements.cropSlider.value = "50";
-    renderPreview();
-    updateActionState();
-    updateLibrarySelection();
-  } catch (error) {
-    if (isMissingImageError(error) && state.selectedFolderPath) {
-      const missingName = item?.filename || "当前图片";
-      const query = elements.searchInput.value;
-      setStatus(`找不到 ${missingName}，正在刷新当前文件夹...`, true);
-      const result = await window.desktopAPI.scanFolderPath(state.selectedFolderPath);
-      setFolderData(result.folderPath, result.folderName, result.items || []);
-      elements.searchInput.value = query;
-      filterLibrary(query);
-      setStatus(`已刷新当前文件夹，${missingName} 可能已被移动、删除或重命名。`, true);
-      return;
-    }
-
-    setStatus(getReadableErrorMessage(error, "读取图片失败。"), true);
-  }
-}
-
-async function saveQuickImages() {
-  try {
-    if (!state.selectedFolderPath) {
-      window.alert("请先选择图片文件夹。");
-      return;
-    }
-
-    if (!state.selectedQuickFolderPath) {
-      window.alert("请先选择一个三级文件夹。");
-      return;
-    }
-
-    if (state.pendingQuickImages.length === 0) {
-      window.alert("请先拖入图片。");
-      return;
-    }
-
-    elements.saveQuickImagesButton.disabled = true;
-    const result = await window.desktopAPI.saveDraggedToThirdFolder({
-      sourcePaths: state.pendingQuickImages.map((image) => image.path),
-      rootFolderPath: state.selectedFolderPath,
-      targetRelativeFolderPath: state.selectedQuickFolderPath
-    });
-
-    state.pendingQuickImages = [];
-    renderQuickPendingList();
-    elements.quickSaveStatus.textContent = `已保存 ${result.savedCount} 张图片。`;
-    await refreshCurrentFolder();
-    renderQuickFolderList();
-    showToast(`已保存 ${result.savedCount} 张图片`);
-  } catch (error) {
-    elements.quickSaveStatus.textContent = getReadableErrorMessage(error, "保存图片失败。");
-    renderQuickPendingList();
-  }
-}
-
-window.XuwuAppEvents.registerAppEvents({
+registerAppEvents({
   clearSelectedItems,
   closeQuickSaveModal,
   copyCurrentPath,
@@ -213,7 +216,9 @@ window.XuwuAppEvents.registerAppEvents({
   setFolderData,
   setStatus,
   state,
+  toggleWhiteBackgroundOverlay: imageEditorFeature.toggleWhiteBackgroundOverlay,
   updateActionState
 });
 
+imageEditorFeature.registerEditorEvents();
 bootstrap();

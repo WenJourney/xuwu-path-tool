@@ -1,22 +1,36 @@
 const path = require("path");
 const fs = require("fs/promises");
 
-function resolveOutputImagePath(outputFolderPath, relativePath) {
-  const parts = String(relativePath || "")
-    .split("/")
-    .filter(Boolean);
+function getOutputFilename(relativePath) {
+  const filename = String(relativePath || "")
+    .split(/[\\/]+/)
+    .filter(Boolean)
+    .pop() || "";
 
-  if (parts.length === 0 || parts.some((part) => part === "." || part === ".." || path.isAbsolute(part))) {
+  if (!filename || filename === "." || filename === "..") {
     throw new Error("图片相对路径无效，无法保存。");
   }
 
+  return filename;
+}
+
+function resolveOutputImagePath(outputFolderPath, relativePath) {
+  const filename = getOutputFilename(relativePath);
   const outputRoot = path.resolve(outputFolderPath);
-  const targetPath = path.resolve(outputRoot, ...parts);
+  const targetPath = path.resolve(outputRoot, filename);
   if (targetPath !== outputRoot && !targetPath.startsWith(`${outputRoot}${path.sep}`)) {
     throw new Error("图片保存路径超出目标文件夹。");
   }
 
   return targetPath;
+}
+
+async function makeFileWritable(filePath) {
+  await fs.chmod(filePath, 0o666).catch((error) => {
+    if (error?.code !== "ENOENT") {
+      throw error;
+    }
+  });
 }
 
 async function copyImagesToOutputFolder(outputFolderPath, items) {
@@ -38,7 +52,7 @@ async function copyImagesToOutputFolder(outputFolderPath, items) {
       continue;
     }
 
-    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    await makeFileWritable(targetPath);
     await fs.copyFile(sourcePath, targetPath);
     savedCount += 1;
   }
@@ -51,5 +65,6 @@ async function copyImagesToOutputFolder(outputFolderPath, items) {
 
 module.exports = {
   copyImagesToOutputFolder,
+  getOutputFilename,
   resolveOutputImagePath
 };

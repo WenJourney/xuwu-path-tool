@@ -1,14 +1,13 @@
-(function initLibraryFeature(globalScope) {
-  function createLibraryFeature({
-    elements,
-    escapeHtml,
-    fileUrlFromPath,
-    getFilenameTag,
-    getSelectionIndex,
-    onSelectItem,
-    onToggleSelection,
-    state
-  }) {
+export function createLibraryFeature({
+  elements,
+  escapeHtml,
+  fileUrlFromPath,
+  getFilenameTag,
+  getSelectionIndex,
+  onSelectItem,
+  onToggleSelection,
+  state
+}) {
     function renderLibraryList({ preserveScroll = false } = {}) {
       const previousScrollTop = preserveScroll ? elements.libraryList.scrollTop : 0;
       elements.libraryList.innerHTML = "";
@@ -104,14 +103,9 @@
       renderLibraryList({ preserveScroll });
     }
 
-    return {
-      filterLibrary,
-      renderLibraryList,
-      updateLibrarySelection
-    };
-  }
-
-  globalScope.XuwuLibraryFeature = {
-    createLibraryFeature
+  return {
+    filterLibrary,
+    renderLibraryList,
+    updateLibrarySelection
   };
-})(window);
+}

@@ -1,10 +1,9 @@
-(function initSelectionFeature(globalScope) {
-  function createSelectionFeature({
-    elements,
-    onActionStateChange,
-    onLibrarySelectionChange,
-    state
-  }) {
+export function createSelectionFeature({
+  elements,
+  onActionStateChange,
+  onLibrarySelectionChange,
+  state
+}) {
     function getSelectedItems() {
       return state.selectedOrder
         .map((id) => state.folderItems.find((item) => item.id === id))
@@ -42,16 +41,11 @@
       onLibrarySelectionChange();
     }
 
-    return {
-      clearSelectedItems,
-      getSelectedItems,
-      getSelectionIndex,
-      renderSelectionSummary,
-      toggleItemSelection
-    };
-  }
-
-  globalScope.XuwuSelectionFeature = {
-    createSelectionFeature
+  return {
+    clearSelectedItems,
+    getSelectedItems,
+    getSelectionIndex,
+    renderSelectionSummary,
+    toggleItemSelection
   };
-})(window);
+}

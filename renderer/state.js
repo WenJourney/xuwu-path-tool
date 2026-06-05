@@ -1,21 +1,25 @@
-(function initState(globalScope) {
-  globalScope.XuwuState = {
-    folderItems: [],
-    filteredItems: [],
-    selectedItem: null,
-    selectedDimensions: null,
-    selectedOrder: [],
-    selectedFolderPath: "",
-    selectedFolderName: "",
-    outputFolderPath: "",
-    pathPrefix: "",
-    originalContentByBarcode: {},
-    contentExcelFileName: "",
-    cropOffset: 0,
-    cropAdjusted: false,
-    selectedHasTransparentFirstPixel: false,
-    whitePreviewEnabled: false,
-    selectedQuickFolderPath: "",
-    pendingQuickImages: []
-  };
-})(window);
+export const state = {
+  folderItems: [],
+  filteredItems: [],
+  selectedItem: null,
+  selectedDimensions: null,
+  selectedOrder: [],
+  selectedFolderPath: "",
+  selectedFolderName: "",
+  outputFolderPath: "",
+  pathPrefix: "",
+  originalContentByBarcode: {},
+  contentExcelFileName: "",
+  cropOffset: 0,
+  cropAdjusted: false,
+  cropScale: 1,
+  cropPanX: 0,
+  cropPanY: 0,
+  cropBackgroundColor: "#ffffff",
+  eyedropperActive: false,
+  selectedHasTransparentFirstPixel: false,
+  whitePreviewEnabled: false,
+  whiteBackgroundOverlayEnabled: false,
+  selectedQuickFolderPath: "",
+  pendingQuickImages: []
+};

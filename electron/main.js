@@ -1,6 +1,12 @@
-const { app, BrowserWindow, clipboard, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, shell } = require("electron");
 const path = require("path");
 const { registerIpcHandlers } = require("./ipc");
+const {
+  registerImageProtocol,
+  registerImageProtocolScheme
+} = require("./services/image-protocol-service");
+
+registerImageProtocolScheme(protocol);
 
 function getAppIconPath() {
   return path.join(app.getAppPath(), "app-assets", "ui", "app-icon.png");
@@ -34,6 +40,8 @@ registerIpcHandlers({
 });
 
 app.whenReady().then(() => {
+  registerImageProtocol(protocol);
+
   if (process.platform === "darwin" && app.dock) {
     app.dock.setIcon(getAppIconPath());
   }

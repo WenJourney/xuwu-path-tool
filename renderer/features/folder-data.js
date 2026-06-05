@@ -1,12 +1,12 @@
-(function initFolderDataFeature(globalScope) {
-  function createFolderDataFeature({
-    elements,
+export function createFolderDataFeature({
+  elements,
     onActionStateChange,
     onRenderLibrary,
     onRenderSelectionSummary,
     onRenderWhitePreview,
+    onResetEditor,
     state
-  }) {
+}) {
     function mapFolderItem(item) {
       return {
         ...item,
@@ -25,6 +25,7 @@
       state.selectedOrder = [];
       state.cropOffset = 50;
       state.cropAdjusted = false;
+      onResetEditor();
       state.selectedHasTransparentFirstPixel = false;
       state.whitePreviewEnabled = false;
 
@@ -72,13 +73,8 @@
       }
     }
 
-    return {
-      setFolderData,
-      updateItemAfterFileChange
-    };
-  }
-
-  globalScope.XuwuFolderDataFeature = {
-    createFolderDataFeature
+  return {
+    setFolderData,
+    updateItemAfterFileChange
   };
-})(window);
+}

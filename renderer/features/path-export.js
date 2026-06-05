@@ -1,26 +1,29 @@
-(function initPathExportFeature(globalScope) {
-  function createPathExportFeature({
-    clearSelectedItems,
-    elements,
-    filterLibrary,
-    getReadableErrorMessage,
-    getSelectedItems,
-    getSelectionIndex,
-    getSquareCropRect,
-    onItemFileChange,
-    renderPreview,
-    renderWhitePreviewState,
-    selectItem,
-    setStatus,
-    showToast,
-    state
-  }) {
-    const {
-      buildBatchCopyText: buildBatchCopyTextFromItems,
-      buildCopyText: buildCopyTextFromItem,
-      buildOutputItems,
-      buildPathForItem: buildPathForItemFromItem
-    } = globalScope.XuwuPathUtils;
+import {
+  buildBatchCopyText as buildBatchCopyTextFromItems,
+  buildCopyText as buildCopyTextFromItem,
+  buildOutputItems,
+  buildPathForItem as buildPathForItemFromItem
+} from "../../shared/path-utils.mjs";
+
+export function createPathExportFeature({
+  clearSelectedItems,
+  elements,
+  filterLibrary,
+  getReadableErrorMessage,
+  getSelectedItems,
+  getSelectionIndex,
+  getCropTransform,
+  normalizeCommittedCropState,
+  getSquareCropRect,
+  onItemFileChange,
+  preloadSelectedPreviewImage,
+  renderPreview,
+  renderWhitePreviewState,
+  selectItem,
+  setStatus,
+  showToast,
+  state
+}) {
 
     function buildCombinedPath() {
       if (!state.selectedItem) {
@@ -32,28 +35,25 @@
 
     function buildPathForItem(item) {
       return buildPathForItemFromItem(item, {
-        pathPrefix: elements.pathPrefixInput.value,
-        outputFolderPath: state.outputFolderPath
+        pathPrefix: elements.pathPrefixInput.value
       });
     }
 
     function buildCopyText({ appendPipe = false } = {}) {
       return buildCopyTextFromItem(state.selectedItem, {
         appendPipe,
-        pathPrefix: elements.pathPrefixInput.value,
-        outputFolderPath: state.outputFolderPath
+        pathPrefix: elements.pathPrefixInput.value
       });
     }
 
     function buildBatchCopyText() {
       return buildBatchCopyTextFromItems(getSelectedItems(), {
-        pathPrefix: elements.pathPrefixInput.value,
-        outputFolderPath: state.outputFolderPath
+        pathPrefix: elements.pathPrefixInput.value
       });
     }
 
     async function copyItemsToOutputFolder(items) {
-      return globalScope.desktopAPI.copyImagesToOutputFolder({
+      return window.desktopAPI.copyImagesToOutputFolder({
         outputFolderPath: state.outputFolderPath,
         items: buildOutputItems(items)
       });
@@ -74,7 +74,7 @@
 
     async function selectOutputFolder() {
       try {
-        const result = await globalScope.desktopAPI.selectOutputFolder();
+      const result = await window.desktopAPI.selectOutputFolder();
         if (result.canceled) {
           return;
         }
@@ -94,7 +94,7 @@
         return;
       }
 
-      const result = await globalScope.desktopAPI.replaceTransparentBackground({
+      const result = await window.desktopAPI.replaceTransparentBackground({
         sourcePath: item.assetPath
       });
 
@@ -107,6 +107,9 @@
         state.whitePreviewEnabled = false;
       }
       onItemFileChange(item, result);
+      if (state.selectedItem?.id === item.id) {
+        await preloadSelectedPreviewImage();
+      }
       filterLibrary(elements.searchInput.value, { preserveScroll: true });
       if (state.selectedItem?.id === item.id) {
         renderWhitePreviewState();
@@ -120,20 +123,62 @@
       }
     }
 
-    async function cropSelectedImage() {
+    function getDefaultCropTransform(item) {
+      const outputSize = Math.max(1, Math.min(item.width, item.height));
+      return {
+        backgroundColor: "#ffffff",
+        offsetX: 0,
+        offsetY: 0,
+        outputSize,
+        scale: 1
+      };
+    }
+
+    async function cropImage(item, cropTransform) {
       elements.copyPathButton.disabled = true;
       elements.copySubPathButton.disabled = true;
-      const updatedDimensions = await globalScope.desktopAPI.replaceWithCrop({
-        sourcePath: state.selectedItem.assetPath,
-        cropRect: getSquareCropRect()
+      const updatedDimensions = await window.desktopAPI.replaceWithCrop({
+        cropRect: getSquareCropRect(),
+        cropTransform,
+        sourcePath: item.assetPath
       });
-      state.cropAdjusted = false;
-      state.selectedHasTransparentFirstPixel = false;
-      state.whitePreviewEnabled = false;
-      onItemFileChange(state.selectedItem, updatedDimensions);
+      onItemFileChange(item, updatedDimensions);
+      if (state.selectedItem?.id === item.id) {
+        await preloadSelectedPreviewImage();
+        normalizeCommittedCropState();
+        state.whiteBackgroundOverlayEnabled = false;
+        state.selectedHasTransparentFirstPixel = false;
+        state.whitePreviewEnabled = false;
+      }
       filterLibrary(elements.searchInput.value, { preserveScroll: true });
-      renderWhitePreviewState();
-      renderPreview();
+      if (state.selectedItem?.id === item.id) {
+        renderWhitePreviewState();
+        renderPreview();
+      }
+    }
+
+    async function cropSelectedImage() {
+      await cropImage(state.selectedItem, {
+        ...getCropTransform(),
+        applyWhiteBackgroundOverlay: state.whiteBackgroundOverlayEnabled
+      });
+    }
+
+    async function cropImagesForExport(items) {
+      const applyWhiteBackgroundOverlay = state.whiteBackgroundOverlayEnabled;
+      for (const item of items) {
+        if (state.selectedItem?.id === item.id) {
+          await cropImage(item, {
+            ...getCropTransform(),
+            applyWhiteBackgroundOverlay
+          });
+        } else {
+          await cropImage(item, {
+            ...getDefaultCropTransform(item),
+            applyWhiteBackgroundOverlay
+          });
+        }
+      }
     }
 
     async function copyCurrentPath({ appendPipe = false } = {}) {
@@ -145,38 +190,13 @@
 
         const selectedItems = getSelectedItems();
         if (selectedItems.length >= 1) {
-          const itemToCrop = selectedItems.find((item) => item.width !== item.height);
-          if (itemToCrop) {
-            const selectionNumber = getSelectionIndex(itemToCrop.id) + 1;
-            if (state.selectedItem?.id !== itemToCrop.id) {
-              await selectItem(itemToCrop);
-              window.alert(`第 ${selectionNumber} 张图片需要裁剪：${itemToCrop.filename}`);
-              return;
-            }
-
-            if (!state.cropAdjusted) {
-              window.alert(`第 ${selectionNumber} 张图片需要裁剪：${itemToCrop.filename}。请先移动裁剪滑块确认裁剪位置。`);
-              renderPreview();
-              return;
-            }
-
-            await cropSelectedImage();
-            await prepareImageForExport(state.selectedItem);
-            const nextItemToCrop = getSelectedItems().find((item) => item.width !== item.height);
-            if (nextItemToCrop) {
-              const nextSelectionNumber = getSelectionIndex(nextItemToCrop.id) + 1;
-              await selectItem(nextItemToCrop);
-              window.alert(`第 ${nextSelectionNumber} 张图片需要裁剪：${nextItemToCrop.filename}`);
-              return;
-            }
-          }
-
+          await cropImagesForExport(selectedItems);
           const exportItems = getSelectedItems();
           await prepareImagesForExport(exportItems);
           const outputResult = await copyItemsToOutputFolder(exportItems);
           const selectedCopyText =
             appendPipe && exportItems.length === 1 ? `${buildPathForItem(exportItems[0])}|` : buildBatchCopyText();
-          await globalScope.desktopAPI.copyText(selectedCopyText);
+          await window.desktopAPI.copyText(selectedCopyText);
           clearSelectedItems();
           setStatus("");
           showToast(
@@ -191,21 +211,11 @@
           return;
         }
 
-        if (state.selectedDimensions.width !== state.selectedDimensions.height) {
-          if (!state.cropAdjusted) {
-            window.alert("图片需裁剪，请先移动裁剪滑块确认裁剪位置。");
-            renderPreview();
-            return;
-          }
-
-          await cropSelectedImage();
-          await prepareImageForExport(state.selectedItem);
-        } else {
-          await prepareImageForExport(state.selectedItem);
-        }
+        await cropSelectedImage();
+        await prepareImageForExport(state.selectedItem);
 
         await copyItemsToOutputFolder([state.selectedItem]);
-        await globalScope.desktopAPI.copyText(buildCopyText({ appendPipe }));
+        await window.desktopAPI.copyText(buildCopyText({ appendPipe }));
         clearSelectedItems();
         setStatus("");
         showToast(appendPipe ? "副图路径已复制，图片已导出" : "路径已复制，图片已导出");
@@ -216,15 +226,10 @@
       }
     }
 
-    return {
-      copyCurrentPath,
-      renderPathPreview,
-      selectOutputFolder,
-      updateActionState
-    };
-  }
-
-  globalScope.XuwuPathExportFeature = {
-    createPathExportFeature
+  return {
+    copyCurrentPath,
+    renderPathPreview,
+    selectOutputFolder,
+    updateActionState
   };
-})(window);
+}

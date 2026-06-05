@@ -1,6 +1,7 @@
 const fs = require("fs/promises");
 const { readSettings, writeSettings } = require("../services/settings-service");
 const { copyImagesToOutputFolder } = require("../services/export-service");
+const { appendLog } = require("../services/log-service");
 
 function registerExportIpc({ app, clipboard, dialog, ipcMain }) {
   ipcMain.handle("dialog:selectOutputFolder", async () => {
@@ -37,8 +38,22 @@ function registerExportIpc({ app, clipboard, dialog, ipcMain }) {
   });
 
   ipcMain.handle("export:copyImagesToOutputFolder", async (_event, payload) => {
-    const { outputFolderPath, items } = payload;
-    return copyImagesToOutputFolder(outputFolderPath, Array.isArray(items) ? items : []);
+    try {
+      const { outputFolderPath, items } = payload;
+      return await copyImagesToOutputFolder(outputFolderPath, Array.isArray(items) ? items : []);
+    } catch (error) {
+      await appendLog(app, "main-ipc-error", {
+        channel: "export:copyImagesToOutputFolder",
+        error: {
+          code: error?.code,
+          message: error?.message,
+          name: error?.name,
+          stack: error?.stack
+        },
+        payload
+      }).catch(() => {});
+      throw error;
+    }
   });
 }
 

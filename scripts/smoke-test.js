@@ -14,20 +14,17 @@ const {
   buildCopyRelativePath,
   buildCopyText: buildCopyTextFromItem,
   buildPathForItem,
-  getPathWithoutSourceFolder
+  getExportFilename
 } = require("../shared/path-utils");
 const {
   replaceImageWithSquareCrop,
   replaceTransparentBackgroundWithWhite
 } = require("../electron/services/image-service");
+const { copyImagesToOutputFolder } = require("../electron/services/export-service");
 const { getUniqueImagePath } = require("../electron/services/quick-save-service");
 
 function buildCombinedPath(prefix, relativePath) {
   return buildPathForItem({ relativePath }, { pathPrefix: prefix });
-}
-
-function buildCopiedRelativePath(outputFolderName, relativePath) {
-  return buildCopyRelativePath({ relativePath }, path.join(path.sep, outputFolderName));
 }
 
 function buildCopyText(prefix, relativePath, appendPipe = false) {
@@ -42,7 +39,7 @@ function buildBatchCopyText(prefix, relativePaths) {
 }
 
 function buildOutputRelativePath(relativePath) {
-  return getPathWithoutSourceFolder({ relativePath });
+  return getExportFilename({ relativePath });
 }
 
 function getThirdFolderName(relativePath) {
@@ -120,12 +117,12 @@ async function main() {
 
   const relativePath = ["folderA", "sub", path.basename(reviewPath)].join("/");
   const combinedPath = buildCombinedPath("products", relativePath);
-  if (combinedPath !== `products/${relativePath}`) {
+  if (combinedPath !== `products/${path.basename(reviewPath)}`) {
     throw new Error("路径组合结果不符合预期。");
   }
 
   const subImagePath = buildCopyText("products", relativePath, true);
-  if (subImagePath !== `products/${relativePath}|`) {
+  if (subImagePath !== `products/${path.basename(reviewPath)}|`) {
     throw new Error("副图路径应在普通复制路径末尾追加 |。");
   }
 
@@ -133,23 +130,23 @@ async function main() {
     ["folderA", path.basename(squarePath)].join("/"),
     relativePath
   ]);
-  if (batchPath !== `products/folderA/${path.basename(squarePath)}|products/${relativePath}`) {
+  if (batchPath !== `products/${path.basename(squarePath)}|products/${path.basename(reviewPath)}`) {
     throw new Error("多选路径应按勾选顺序用 | 拼接。");
   }
 
   const trimmedCombinedPath = buildCombinedPath("/products/", relativePath);
-  if (trimmedCombinedPath !== `products/${relativePath}`) {
+  if (trimmedCombinedPath !== `products/${path.basename(reviewPath)}`) {
     throw new Error("路径组合应自动去掉输入内容两侧的斜杠。");
   }
 
   const noPrefixPath = buildCombinedPath("", relativePath);
-  if (noPrefixPath !== relativePath) {
-    throw new Error("没有输入内容时，应只复制文件夹相对路径。");
+  if (noPrefixPath !== path.basename(reviewPath)) {
+    throw new Error("没有输入内容时，应只复制导出图片文件名。");
   }
 
   const outputRelativePath = buildOutputRelativePath(relativePath);
-  if (outputRelativePath !== `sub/${path.basename(reviewPath)}`) {
-    throw new Error("导出文件夹应替代当前文件夹名称，保存时从二级目录开始。");
+  if (outputRelativePath !== path.basename(reviewPath)) {
+    throw new Error("导出文件夹应直接保存图片文件名，不再保留原文件夹结构。");
   }
 
   const thirdLevelRelativePath = ["folderA", "brand", "Product_A", "source.jpg"].join("/");
@@ -168,9 +165,29 @@ async function main() {
     throw new Error("补充图片重名时应忽略扩展名并追加递增编号。");
   }
 
-  const copiedRelativePath = buildCopiedRelativePath("20260520", relativePath);
-  if (copiedRelativePath !== `20260520/sub/${path.basename(reviewPath)}`) {
-    throw new Error("复制路径应使用导出文件夹名称替换当前文件夹名称。");
+  const copiedRelativePath = buildCopyRelativePath({ relativePath }, path.join(path.sep, "20260520"));
+  if (copiedRelativePath !== path.basename(reviewPath)) {
+    throw new Error("复制路径不应再使用导出文件夹名称或原文件夹结构。");
+  }
+
+  const outputFolderPath = path.join(tempRoot, "exported");
+  await fs.mkdir(outputFolderPath, { recursive: true });
+  await copyImagesToOutputFolder(outputFolderPath, [
+    {
+      sourcePath: squarePath,
+      relativePath: ["folderA", "nested", path.basename(squarePath)].join("/")
+    }
+  ]);
+  const flatExportPath = path.join(outputFolderPath, path.basename(squarePath));
+  const nestedExportPath = path.join(outputFolderPath, "folderA", "nested", path.basename(squarePath));
+  await fs.access(flatExportPath);
+  try {
+    await fs.access(nestedExportPath);
+    throw new Error("导出图片不应再写入原文件夹结构。");
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      throw error;
+    }
   }
 
   const cropRect = buildSquareCropRect({ width: 1200, height: 800 }, 50);

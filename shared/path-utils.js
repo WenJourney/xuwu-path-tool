@@ -3,26 +3,25 @@
     return String(value || "").trim().replace(/^\/+|\/+$/g, "");
   }
 
-  function getOutputFolderName(outputFolderPath) {
-    return String(outputFolderPath || "")
+  function getExportFilename(item) {
+    const filename = String(item?.filename || "").trim();
+    if (filename) {
+      return filename;
+    }
+
+    return String(item?.relativePath || "")
       .split(/[\\/]+/)
       .filter(Boolean)
       .pop() || "";
   }
 
-  function getPathWithoutSourceFolder(item) {
-    return String(item?.relativePath || "").split("/").slice(1).join("/");
+  function buildCopyRelativePath(item) {
+    return getExportFilename(item);
   }
 
-  function buildCopyRelativePath(item, outputFolderPath) {
-    const outputFolderName = getOutputFolderName(outputFolderPath);
-    const exportedRelativePath = getPathWithoutSourceFolder(item);
-    return outputFolderName && exportedRelativePath ? `${outputFolderName}/${exportedRelativePath}` : item?.relativePath || "";
-  }
-
-  function buildPathForItem(item, { pathPrefix = "", outputFolderPath = "" } = {}) {
+  function buildPathForItem(item, { pathPrefix = "" } = {}) {
     const prefix = sanitizePrefixInput(pathPrefix);
-    const relativePath = buildCopyRelativePath(item, outputFolderPath);
+    const relativePath = buildCopyRelativePath(item);
     return prefix ? `${prefix}/${relativePath}` : relativePath;
   }
 
@@ -38,7 +37,7 @@
   function buildOutputItems(items) {
     return items.map((item) => ({
       sourcePath: item.assetPath,
-      relativePath: getPathWithoutSourceFolder(item)
+      relativePath: getExportFilename(item)
     }));
   }
 
@@ -48,8 +47,7 @@
     buildCopyText,
     buildOutputItems,
     buildPathForItem,
-    getOutputFolderName,
-    getPathWithoutSourceFolder,
+    getExportFilename,
     sanitizePrefixInput
   };
 

@@ -49,6 +49,15 @@
                 <path d="M9 14h6" />
               </svg>
             </button>
+            <button id="exportDebugLogButton" class="secondary-button icon-button" type="button" data-tooltip="导出详细日志" aria-label="导出详细日志">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 3.5h9l3 3v14H6z" />
+                <path d="M15 3.5v3h3" />
+                <path d="M9 11h6" />
+                <path d="M9 14h6" />
+                <path d="M9 17h4" />
+              </svg>
+            </button>
           </div>
           <label class="field">
             <span>搜索文件夹图片</span>
@@ -67,6 +76,19 @@
                 <h2>裁剪预览</h2>
                 <div class="preview-action-row">
                   <div id="previewFilenameTagRow" class="preview-tag-row hidden"></div>
+                  <button id="eyedropperButton" class="secondary-button icon-button eyedropper-button" type="button" data-tooltip="吸取背景色" aria-label="吸取背景色">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M17.4 4.8a2.05 2.05 0 0 1 2.9 2.9l-3.2 3.2-2.9-2.9 3.2-3.2Z" />
+                      <path d="M14.2 8.1 5.7 16.6a2 2 0 0 0 2.8 2.8l8.5-8.5" />
+                      <path d="M11.2 6.6 17.5 12.9" />
+                      <path d="M6.7 15.6 9.5 18.4" />
+                    </svg>
+                  </button>
+                  <span id="backgroundColorSwatch" class="background-color-swatch" aria-label="当前背景色"></span>
+                  <input id="backgroundColorInput" class="background-color-input" type="text" value="#ffffff" maxlength="7" aria-label="输入背景色十六进制值" />
+                  <button id="whiteBackgroundOverlayButton" class="secondary-button white-background-overlay-button" type="button">
+                    修改白色背景
+                  </button>
                   <button id="whitePreviewButton" class="secondary-button white-preview-button hidden" type="button">
                     预览白底图效果
                   </button>
@@ -87,6 +109,8 @@
               <div class="preview-frame">
                 <div id="cropViewport" class="crop-viewport">
                   <img id="previewImage" alt="裁剪预览" />
+                  <img id="whiteBackgroundOverlayImage" class="white-background-overlay-image hidden" src="./assets/white-background-overlay.png" alt="" aria-hidden="true" />
+                  <img class="product-reference-mask" src="./assets/product-reference-mask.png" alt="" aria-hidden="true" />
                 </div>
               </div>
 
@@ -174,20 +198,6 @@
       </div>
     </div>
 
-    <script src="../shared/path-utils.js"></script>
-    <script src="../shared/filename-utils.js"></script>
-    <script src="../shared/crop-utils.js"></script>
-    <script src="./state.js"></script>
-    <script src="./elements.js"></script>
-    <script src="./ui-helpers.js"></script>
-    <script src="./features/selection.js"></script>
-    <script src="./features/folder-data.js"></script>
-    <script src="./features/library.js"></script>
-    <script src="./features/preview.js"></script>
-    <script src="./features/quick-save.js"></script>
-    <script src="./features/path-export.js"></script>
-    <script src="./features/data-loader.js"></script>
-    <script src="./app-events.js"></script>
-    <script src="./renderer.js"></script>
+    <script type="module" src="./renderer.js"></script>
   </body>
   </html>

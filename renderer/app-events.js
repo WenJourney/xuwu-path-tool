@@ -1,28 +1,29 @@
-(function initAppEvents(globalScope) {
-  function registerAppEvents({
-    clearSelectedItems,
-    closeQuickSaveModal,
-    copyCurrentPath,
-    elements,
-    filterLibrary,
-    getReadableErrorMessage,
-    importContentExcel,
-    openQuickSaveModal,
-    renderPathPreview,
-    renderPreview,
-    renderQuickFolderList,
-    renderQuickPendingList,
-    renderWhitePreviewState,
-    saveQuickImages,
-    scanFolderPath,
-    selectImageFolder,
-    selectOutputFolder,
-    setFolderData,
-    setStatus,
-    state,
-    updateActionState
-  }) {
-    const { sanitizePrefixInput } = globalScope.XuwuPathUtils;
+import { sanitizePrefixInput } from "../shared/path-utils.mjs";
+
+export function registerAppEvents({
+  clearSelectedItems,
+  closeQuickSaveModal,
+  copyCurrentPath,
+  elements,
+  filterLibrary,
+  getReadableErrorMessage,
+  importContentExcel,
+  openQuickSaveModal,
+  renderPathPreview,
+  renderPreview,
+  renderQuickFolderList,
+  renderQuickPendingList,
+  renderWhitePreviewState,
+  saveQuickImages,
+  scanFolderPath,
+  selectImageFolder,
+  selectOutputFolder,
+  setFolderData,
+  setStatus,
+  state,
+  toggleWhiteBackgroundOverlay,
+  updateActionState
+}) {
 
     function setDragActive(active) {
       elements.previewPanel.classList.toggle("drag-active", active);
@@ -36,6 +37,33 @@
     elements.selectFolderButton.addEventListener("click", selectImageFolder);
     elements.importContentExcelButton.addEventListener("click", importContentExcel);
     elements.openQuickSaveButton.addEventListener("click", openQuickSaveModal);
+    elements.exportDebugLogButton.addEventListener("click", async () => {
+      try {
+        await window.desktopAPI.writeDebugLog({
+          action: "export-debug-log-clicked",
+          selectedFolderPath: state.selectedFolderPath,
+          selectedItem: state.selectedItem
+            ? {
+                assetPath: state.selectedItem.assetPath,
+                filename: state.selectedItem.filename,
+                height: state.selectedItem.height,
+                id: state.selectedItem.id,
+                relativePath: state.selectedItem.relativePath,
+                width: state.selectedItem.width
+              }
+            : null,
+          selectedOrder: state.selectedOrder,
+          outputFolderPath: state.outputFolderPath
+        });
+        const result = await window.desktopAPI.exportDebugLog();
+        if (result.canceled) {
+          return;
+        }
+        setStatus(`详细日志已导出：${result.targetPath}`);
+      } catch (error) {
+        setStatus(getReadableErrorMessage(error, "导出日志失败。"), true);
+      }
+    });
     elements.closeQuickSaveButton.addEventListener("click", closeQuickSaveModal);
     elements.quickFolderSearchInput.addEventListener("input", renderQuickFolderList);
     elements.saveQuickImagesButton.addEventListener("click", saveQuickImages);
@@ -45,7 +73,7 @@
       setStatus("");
     });
     elements.clearFolderButton.addEventListener("click", async () => {
-      await globalScope.desktopAPI.clearFolderPath();
+      await window.desktopAPI.clearFolderPath();
       state.originalContentByBarcode = {};
       state.contentExcelFileName = "";
       setFolderData("", "", []);
@@ -85,7 +113,7 @@
     elements.previewPanel.addEventListener("drop", async (event) => {
       setDragActive(false);
       const [file] = Array.from(event.dataTransfer?.files || []);
-      const droppedPath = file ? globalScope.desktopAPI.getDroppedFilePath(file) : "";
+      const droppedPath = file ? window.desktopAPI.getDroppedFilePath(file) : "";
       if (!droppedPath) {
         setStatus("无法读取拖入的文件夹，请使用选择按钮。", true);
         return;
@@ -118,7 +146,7 @@
         const files = Array.from(event.dataTransfer?.files || []);
         const images = files
           .map((file) => ({
-            path: globalScope.desktopAPI.getDroppedFilePath(file),
+            path: window.desktopAPI.getDroppedFilePath(file),
             name: file.name
           }))
           .filter((image) => image.path);
@@ -142,13 +170,13 @@
       updateActionState();
     });
 
-    elements.previewImage.addEventListener("click", async () => {
+    elements.previewImage.addEventListener("dblclick", async () => {
       if (!state.selectedItem) {
         return;
       }
 
       try {
-        await globalScope.desktopAPI.openExternalViewer(state.selectedItem.assetPath);
+        await window.desktopAPI.openExternalViewer(state.selectedItem.assetPath);
       } catch (error) {
         setStatus(getReadableErrorMessage(error, "打开图片失败。"), true);
       }
@@ -157,7 +185,7 @@
     elements.pathPrefixInput.addEventListener("input", async (event) => {
       state.pathPrefix = sanitizePrefixInput(event.target.value);
       renderPathPreview();
-      await globalScope.desktopAPI.setPathPrefix(state.pathPrefix);
+      await window.desktopAPI.setPathPrefix(state.pathPrefix);
     });
 
     elements.copyPathButton.addEventListener("click", () => {
@@ -177,14 +205,11 @@
       renderWhitePreviewState();
     });
 
+    elements.whiteBackgroundOverlayButton.addEventListener("click", toggleWhiteBackgroundOverlay);
+
     const previewResizeObserver = new ResizeObserver(() => {
       renderPreview();
     });
 
     previewResizeObserver.observe(elements.previewFrame);
-  }
-
-  globalScope.XuwuAppEvents = {
-    registerAppEvents
-  };
-})(window);
+}
