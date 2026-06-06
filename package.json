@@ -7,7 +7,9 @@
     "dev": "electron .",
     "start": "electron .",
     "test:smoke": "node scripts/smoke-test.js",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win --x64"
   },
   "build": {
     "appId": "com.xuwu.path-tool",
@@ -20,11 +22,26 @@
       "app-assets/**/*",
       "package.json"
     ],
+    "asarUnpack": [
+      "**/node_modules/sharp/**",
+      "**/node_modules/@img/**"
+    ],
     "mac": {
       "target": [
         "dmg"
       ],
       "category": "public.app-category.graphics-design"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
     }
   },
   "dependencies": {

@@ -3,6 +3,13 @@ const fs = require("fs/promises");
 const sharp = require("sharp");
 const { resolveSquareCropRect } = require("../export-utils");
 
+// libvips keeps decoded inputs in an operation cache, which on Windows leaves a
+// lock/handle on the source file. That makes overwriting the original image fail
+// with EBUSY/EPERM/UNKNOWN during copyFile. Disabling the cache releases the
+// source as soon as the pipeline finishes. (POSIX/macOS tolerates the open handle,
+// which is why this only surfaced on Windows.)
+sharp.cache(false);
+
 const WHITE_BACKGROUND_OVERLAY_PATH = path.join(
   __dirname,
   "..",
@@ -108,7 +115,9 @@ async function probeImage(sourcePath) {
 }
 
 async function replaceImageWithSquareCrop(sourcePath, cropRect) {
-  const metadata = await sharp(sourcePath).metadata();
+  // Read into a buffer so sharp never holds a handle on the file we overwrite.
+  const sourceBuffer = await fs.readFile(sourcePath);
+  const metadata = await sharp(sourceBuffer).metadata();
   if (!metadata.width || !metadata.height) {
     throw new Error("无法读取原图尺寸。");
   }
@@ -117,7 +126,7 @@ async function replaceImageWithSquareCrop(sourcePath, cropRect) {
   const extension = path.extname(sourcePath).toLowerCase();
   const tempPath = createTempImagePath(sourcePath, extension);
 
-  const pipeline = sharp(sourcePath)
+  const pipeline = sharp(sourceBuffer)
     .flatten({
       background: "#ffffff"
     })
@@ -202,7 +211,9 @@ function getOverlayCompositeRegion({ left, outputSize, size, top }) {
 }
 
 async function replaceImageWithEditorCrop(sourcePath, cropTransform = {}) {
-  const metadata = await sharp(sourcePath).metadata();
+  // Read into a buffer so sharp never holds a handle on the file we overwrite.
+  const sourceBuffer = await fs.readFile(sourcePath);
+  const metadata = await sharp(sourceBuffer).metadata();
   if (!metadata.width || !metadata.height) {
     throw new Error("无法读取原图尺寸。");
   }
@@ -235,7 +246,7 @@ async function replaceImageWithEditorCrop(sourcePath, cropTransform = {}) {
   const compositeInputs = [];
 
   if (visibleRegion) {
-    const overlay = await sharp(sourcePath)
+    const overlay = await sharp(sourceBuffer)
       .flatten({
         background: backgroundColor
       })
@@ -326,8 +337,8 @@ async function sampleImageColor(sourcePath, point) {
   };
 }
 
-async function hasTransparentFirstPixel(sourcePath) {
-  const firstPixel = await sharp(sourcePath)
+async function hasTransparentFirstPixel(source) {
+  const firstPixel = await sharp(source)
     .ensureAlpha()
     .extract({
       left: 0,
@@ -342,12 +353,14 @@ async function hasTransparentFirstPixel(sourcePath) {
 }
 
 async function replaceTransparentBackgroundWithWhite(sourcePath) {
-  const metadata = await sharp(sourcePath).metadata();
+  // Read into a buffer so sharp never holds a handle on the file we overwrite.
+  const sourceBuffer = await fs.readFile(sourcePath);
+  const metadata = await sharp(sourceBuffer).metadata();
   if (!metadata.width || !metadata.height) {
     throw new Error("无法读取原图尺寸。");
   }
 
-  if (!(await hasTransparentFirstPixel(sourcePath))) {
+  if (!(await hasTransparentFirstPixel(sourceBuffer))) {
     return {
       width: metadata.width,
       height: metadata.height,
@@ -357,7 +370,7 @@ async function replaceTransparentBackgroundWithWhite(sourcePath) {
 
   const extension = path.extname(sourcePath).toLowerCase();
   const tempPath = createTempImagePath(sourcePath, extension);
-  const pipeline = sharp(sourcePath).flatten({
+  const pipeline = sharp(sourceBuffer).flatten({
     background: "#ffffff"
   });
 
